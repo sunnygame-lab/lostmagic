@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>火焰之紋章：蒼穹之誓 — 戰棋 RPG</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app-shell">
+    <!-- Top Header Bar (Landscape Mobile Optimized, Icon-Only Top-Right Controls) -->
+    <header class="fe-panel fe-gold-border rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 shrink-0 overflow-x-auto scrollbar-thin">
+      <div class="flex items-center gap-2.5 min-w-0 shrink-0">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-amber-300 via-yellow-500 to-amber-700 flex items-center justify-center shadow border border-amber-100/80 shrink-0">
+          <span class="font-title text-slate-950 font-black text-base leading-none">炎</span>
+        </div>
+        <div class="min-w-0 leading-tight">
+          <h1 class="font-title text-base font-black tracking-wider text-amber-200 truncate">
+            火焰之紋章：蒼穹之誓
+          </h1>
+          <div class="flex items-center gap-2 text-sm text-slate-300 whitespace-nowrap">
+            <span id="chapter-label" class="font-semibold text-sky-300">序章：邊境要塞</span>
+            <span class="text-slate-500">•</span>
+            <span id="objective-label">勝利條件：全滅敵軍</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <div class="px-3 py-1.5 rounded-lg bg-slate-950/90 border border-amber-500/35 text-sm font-bold flex items-center gap-2 whitespace-nowrap">
+          <span id="turn-badge" class="text-amber-300">第 1 回合</span>
+          <span class="text-slate-600">|</span>
+          <span id="phase-indicator" class="text-sky-400">我方回合</span>
+        </div>
+        <button id="btn-log" type="button" class="fe-btn fe-icon-btn" title="戰況紀錄" aria-label="戰況紀錄">📜</button>
+        <button id="btn-danger" type="button" class="fe-btn fe-icon-btn" title="顯示敵方攻擊範圍 (Shift+D)" aria-label="敵方危險範圍">⚠️</button>
+        <button id="btn-anim" type="button" class="fe-btn fe-icon-btn" title="戰鬥演出動畫：開" aria-label="切換戰鬥演出動畫">🎬</button>
+        <button id="btn-sound" type="button" class="fe-btn fe-icon-btn" title="遊戲音效：開" aria-label="切換音效">🔊</button>
+        <button id="btn-voice" type="button" class="fe-btn fe-icon-btn" title="管理 VOICEVOX 語音檔接口" aria-label="VOICEVOX 語音設定">🎙️</button>
+        <button id="btn-chapters" type="button" class="fe-btn fe-icon-btn" title="選擇關卡" aria-label="選擇關卡">🗺️</button>
+      </div>
+    </header>
+
+    <!-- Main Full-Width Landscape Map Layout -->
+    <main class="flex-1 min-h-0 flex flex-col gap-1.5">
+      <section class="flex-1 min-h-0 flex flex-col gap-1.5">
+        <div id="map-stage">
+          <!-- Floating Compact Unit Card (Pinned Top-Left on Map Viewport) -->
+          <div id="floating-unit-hud" class="hidden absolute top-2.5 left-2.5 z-20 fe-panel fe-gold-border rounded-xl px-2.5 py-2 flex items-center gap-2.5 max-w-[305px] shadow-xl">
+            <button id="hud-portrait-btn" type="button" class="portrait-frame w-12 h-12 shrink-0 cursor-pointer hover:brightness-110 transition" title="點擊查看完整角色能力面板">
+              <img id="hud-portrait-img" src="" alt="" class="w-full h-full object-cover" />
+            </button>
+            <div class="min-w-0 flex-1 leading-snug">
+              <div class="flex items-center justify-between gap-2">
+                <span id="hud-name" class="font-extrabold text-sm text-white truncate">艾爾文</span>
+                <span id="hud-team-tag" class="text-sm px-1.5 py-0.2 rounded font-bold bg-blue-500/25 text-sky-300 shrink-0">我方</span>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-sm text-slate-300 mt-0.5">
+                <span id="hud-lv" class="text-amber-300 font-bold shrink-0">LV 1</span>
+                <span id="hud-weapon" class="truncate max-w-[140px] text-amber-200">🗡️ 蒼穹細劍</span>
+              </div>
+              <div class="flex items-center gap-2 mt-1">
+                <div class="stat-bar-bg h-2 flex-1">
+                  <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-200" style="width:100%"></div>
+                </div>
+                <span id="hud-hp-text" class="font-mono text-sm font-bold text-emerald-300 shrink-0">22/22</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Floating Terrain Box (Pinned Bottom-Right on Map Viewport) -->
+          <div id="floating-terrain-hud" class="absolute bottom-2.5 right-2.5 z-20 fe-panel rounded-xl px-3 py-2 flex items-center gap-3 text-sm pointer-events-none shadow-xl border-slate-600/80">
+            <div class="flex items-center gap-2">
+              <span id="ter-icon" class="text-lg">🌿</span>
+              <div class="leading-snug">
+                <div id="ter-name" class="font-extrabold text-white text-sm">平地</div>
+                <div id="ter-note" class="text-sm text-slate-300 hidden sm:block">標準通行地形</div>
+              </div>
+            </div>
+            <div class="text-right font-mono text-sm leading-snug border-l border-slate-700 pl-2.5">
+              <div>防禦 <span id="ter-def" class="text-sky-300 font-bold">+0</span></div>
+              <div>迴避 <span id="ter-avo" class="text-emerald-300 font-bold">+0%</span></div>
+            </div>
+          </div>
+
+          <!-- Phase Banner Container (Pinned to Map Viewport) -->
+          <div id="phase-banner-host"></div>
+
+          <!-- Scrollable / Draggable 1.5x Map Viewport -->
+          <div id="map-scroll" class="scrollbar-thin">
+          <div id="map-wrapper">
+          <canvas id="game-canvas"></canvas>
+
+          <!-- Classic Fire Emblem Empty-Tile Field Menu -->
+          <div id="field-menu" class="hidden absolute z-20 fe-panel fe-gold-border rounded-xl p-2 w-48 flex flex-col gap-1.5 shadow-2xl">
+            <div class="text-sm text-amber-300 font-bold px-2 py-0.5 border-b border-slate-700/80">
+              戰場選單
+            </div>
+            <button id="fm-roster" type="button" class="fe-btn text-sm py-1.5 px-2.5 rounded-lg text-left flex items-center justify-between">
+              <span>⚔️ 我方部隊</span><span id="fm-ready-badge" class="text-sm text-emerald-300 font-bold">5/5</span>
+            </button>
+            <button id="fm-log" type="button" class="fe-btn text-sm py-1.5 px-2.5 rounded-lg text-left flex items-center justify-between">
+              <span>📜 戰況紀錄</span><span class="text-sm opacity-75">LOG</span>
+            </button>
+            <button id="fm-end-turn" type="button" class="fe-btn-gold text-sm py-1.5 px-2.5 rounded-lg text-left flex items-center justify-between">
+              <span>⏭️ 結束回合</span><span class="text-sm opacity-80">END</span>
+            </button>
+            <button id="fm-cancel" type="button" class="text-sm py-1.5 px-2.5 rounded-lg text-slate-300 hover:bg-slate-800 text-left">
+              ✕ 關閉
+            </button>
+          </div>
+
+          <!-- Floating Action Menu -->
+          <div id="action-menu" class="hidden absolute z-20 fe-panel fe-gold-border rounded-xl p-2 w-48 flex flex-col gap-1.5 shadow-2xl">
+            <div class="text-sm text-amber-300 font-bold px-2 py-0.5 border-b border-slate-700/80 flex items-center justify-between">
+              <span>行動指令</span>
+              <span id="action-unit-name" class="text-slate-300 font-normal truncate max-w-[66px]"></span>
+            </div>
+            <button id="act-attack" type="button" class="fe-btn-red text-sm py-1.5 px-2.5 rounded-lg text-left flex items-center justify-between">
+              <span>⚔️ 攻擊</span><span class="text-sm opacity-80">ATK</span>
+            </button>
+            <button id="act-heal" type="button" class="hidden bg-emerald-700 hover:bg-emerald-600 border border-emerald-400 text-white font-bold text-sm py-1.5 px-2.5 rounded-lg text-left flex items-center justify-between">
+              <span>✨ 治療</span><span class="text-sm opacity-80">HEAL</span>
+            </button>
+            <button id="act-item" type="button" class="fe-btn text-sm py-1.5 px-2.5 rounded-lg text-left flex items-center justify-between">
+              <span>🧪 傷藥</span><span id="act-item-count" class="text-sm text-emerald-300">x2</span>
+            </button>
+            <button id="act-wait" type="button" class="fe-btn text-sm py-1.5 px-2.5 rounded-lg text-left flex items-center justify-between">
+              <span>🛡️ 待機</span><span class="text-sm opacity-70">WAIT</span>
+            </button>
+            <button id="act-cancel" type="button" class="text-sm py-1 px-2.5 rounded-lg text-slate-300 hover:bg-slate-800 text-left">
+              ↩ 取消移動
+            </button>
+          </div>
+
+          <!-- Combat Forecast Overlay -->
+          <div id="forecast-modal" class="hidden fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-[3px] flex items-center justify-center p-3">
+            <div class="fe-panel fe-gold-border rounded-2xl w-full max-w-md overflow-hidden">
+              <div class="bg-gradient-to-r from-blue-950 via-slate-900 to-red-950 px-4 py-2 border-b border-amber-500/40 flex items-center justify-between">
+                <span class="font-title text-sm font-black tracking-wider text-amber-300">⚔️ 戰鬥預測</span>
+                <span id="fc-tri-note" class="text-sm font-bold px-2 py-0.5 rounded bg-slate-900/80 text-slate-200">武器均勢</span>
+              </div>
+
+              <div class="p-3.5 grid grid-cols-3 gap-2 items-center text-center">
+                <!-- Attacker -->
+                <div class="bg-blue-950/60 border border-blue-400/45 rounded-xl p-2 flex flex-col items-center">
+                  <div class="w-14 h-14 rounded-full overflow-hidden border-2 border-sky-400 shadow-lg mb-1.5 bg-slate-900">
+                    <img id="fc-atk-img" src="" alt="" class="w-full h-full object-cover" />
+                  </div>
+                  <div id="fc-atk-name" class="font-extrabold text-sm text-sky-200 truncate w-full">艾爾文</div>
+                  <div id="fc-atk-weapon" class="text-sm text-sky-300/90 mt-0.5 truncate w-full">鐵劍</div>
+                  <div id="fc-atk-arrow" class="text-sm font-black h-4 mt-0.5"></div>
+                  <div class="mt-1.5 space-y-1 text-sm w-full">
+                    <div class="flex justify-between px-1"><span class="text-slate-400">HP</span><span id="fc-atk-hp" class="font-bold text-white">24→20</span></div>
+                    <div class="flex justify-between px-1"><span class="text-slate-400">傷害</span><span id="fc-atk-dmg" class="font-extrabold text-amber-300">9 x2</span></div>
+                    <div class="flex justify-between px-1"><span class="text-slate-400">命中</span><span id="fc-atk-hit" class="font-bold text-emerald-300">92%</span></div>
+                    <div class="flex justify-between px-1"><span class="text-slate-400">必殺</span><span id="fc-atk-crit" class="font-bold text-orange-300">8%</span></div>
+                  </div>
+                </div>
+
+                <!-- VS Center -->
+                <div class="flex flex-col items-center justify-center gap-2">
+                  <div class="font-title w-11 h-11 rounded-full bg-gradient-to-br from-amber-400/30 to-amber-700/30 border-2 border-amber-400/80 flex items-center justify-center font-black text-amber-200 text-sm shadow-lg">
+                    VS
+                  </div>
+                  <div id="fc-counter-badge" class="text-sm text-slate-300 leading-tight px-1 font-medium">
+                    敵方可反擊
+                  </div>
+                </div>
+
+                <!-- Defender -->
+                <div class="bg-red-950/60 border border-red-400/45 rounded-xl p-2 flex flex-col items-center">
+                  <div class="w-14 h-14 rounded-full overflow-hidden border-2 border-rose-400 shadow-lg mb-1.5 bg-slate-900">
+                    <img id="fc-def-img" src="" alt="" class="w-full h-full object-cover" />
+                  </div>
+                  <div id="fc-def-name" class="font-extrabold text-sm text-rose-200 truncate w-full">山賊</div>
+                  <div id="fc-def-weapon" class="text-sm text-rose-300/90 mt-0.5 truncate w-full">鐵斧</div>
+                  <div id="fc-def-arrow" class="text-sm font-black h-4 mt-0.5"></div>
+                  <div class="mt-1.5 space-y-1 text-sm w-full">
+                    <div class="flex justify-between px-1"><span class="text-slate-400">HP</span><span id="fc-def-hp" class="font-bold text-white">22→4</span></div>
+                    <div class="flex justify-between px-1"><span class="text-slate-400">傷害</span><span id="fc-def-dmg" class="font-extrabold text-rose-300">4</span></div>
+                    <div class="flex justify-between px-1"><span class="text-slate-400">命中</span><span id="fc-def-hit" class="font-bold text-emerald-300">68%</span></div>
+                    <div class="flex justify-between px-1"><span class="text-slate-400">必殺</span><span id="fc-def-crit" class="font-bold text-orange-300">2%</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="px-3.5 pb-3.5 flex gap-2">
+                <button id="fc-confirm" type="button" class="fe-btn-red flex-1 py-2 rounded-xl text-sm shadow-lg">
+                  ⚔️ 確認攻擊
+                </button>
+                <button id="fc-cancel" type="button" class="fe-btn px-4 py-2 rounded-xl text-sm">
+                  取消
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- FULL-SCREEN Animated Battle & Heal Cutscene Overlay -->
+          <div id="battle-overlay" class="hidden fixed inset-0 z-50 bg-slate-950/95 flex items-center justify-center p-0 sm:p-3">
+            <div id="battle-stage" class="fe-panel fe-gold-border sm:rounded-2xl w-full h-full max-w-[1440px] max-h-[900px] overflow-hidden flex flex-col">
+              <div class="relative flex-1 min-h-0 overflow-hidden bg-slate-950">
+                <canvas id="battle-canvas" class="w-full h-full block"></canvas>
+
+                <!-- Skill Name Floating Tag -->
+                <div id="battle-skill-tag" class="hidden absolute top-3 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-slate-950/85 border border-amber-400/90 text-amber-200 font-title font-black text-sm tracking-widest shadow-xl pointer-events-none">
+                  ✦ 蒼穹連斬 ✦
+                </div>
+
+                <!-- Anime Critical Cut-in Strip -->
+                <div id="battle-cutin" class="hidden absolute inset-x-0 top-1/2 -translate-y-1/2 h-24 bg-gradient-to-r from-transparent via-amber-500/95 to-transparent border-y-2 border-amber-100 flex items-center justify-center gap-3 z-20 pointer-events-none shadow-2xl">
+                  <img id="cutin-img" src="" alt="" class="h-20 w-20 rounded-full border-2 border-white object-cover shadow-xl" />
+                  <div class="text-left">
+                    <div class="font-title text-lg sm:text-2xl font-black tracking-widest text-slate-950 drop-shadow">CRITICAL HIT!</div>
+                    <div id="cutin-quote" class="text-sm font-extrabold text-amber-950">看招！必殺一擊！</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 divide-x divide-amber-500/25 bg-slate-950/95">
+                <div class="p-2.5 bg-gradient-to-r from-red-950/80 to-slate-950">
+                  <div class="flex justify-between items-center text-sm font-bold">
+                    <span id="bt-left-name" class="text-rose-200 truncate">敵人</span>
+                    <span id="bt-left-hp-text" class="text-rose-300 font-mono">20/20</span>
+                  </div>
+                  <div class="stat-bar-bg h-2.5 mt-1">
+                    <div id="bt-left-hp-bar" class="h-full bg-gradient-to-r from-rose-600 to-rose-400 transition-all duration-300" style="width:100%"></div>
+                  </div>
+                  <div id="bt-left-meta" class="text-sm text-slate-400 mt-1 flex justify-between">
+                    <span>鐵斧</span><span>HIT 70%</span>
+                  </div>
+                </div>
+                <div class="p-2.5 bg-gradient-to-l from-blue-950/80 to-slate-950">
+                  <div class="flex justify-between items-center text-sm font-bold">
+                    <span id="bt-right-name" class="text-sky-200 truncate">艾爾文</span>
+                    <span id="bt-right-hp-text" class="text-sky-300 font-mono">24/24</span>
+                  </div>
+                  <div class="stat-bar-bg h-2.5 mt-1">
+                    <div id="bt-right-hp-bar" class="h-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all duration-300" style="width:100%"></div>
+                  </div>
+                  <div id="bt-right-meta" class="text-sm text-slate-400 mt-1 flex justify-between">
+                    <span>細劍</span><span>HIT 95%</span>
+                  </div>
+                </div>
+              </div>
+              <div id="bt-log-line" class="px-3 py-1.5 text-center text-sm font-semibold text-amber-200 bg-slate-900 border-t border-slate-800">
+                戰鬥開始！
+              </div>
+            </div>
+          </div>
+
+          <!-- Level Up Modal -->
+          <div id="levelup-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3">
+            <div class="fe-panel fe-gold-border rounded-2xl w-full max-w-sm p-4 text-center">
+              <div class="font-title text-amber-300 font-black text-lg tracking-wider">✨ LEVEL UP! 等級提升 ✨</div>
+              <div class="flex items-center justify-center gap-3 mt-2.5">
+                <div class="portrait-frame w-16 h-16 shrink-0">
+                  <img id="lu-img" src="" alt="" class="w-full h-full object-cover" />
+                </div>
+                <div id="lu-title" class="text-sm text-sky-200 font-bold text-left">艾爾文 (領主)<br>Lv.1 → Lv.2</div>
+              </div>
+              <div id="lu-grid" class="grid grid-cols-2 gap-2 mt-3 text-sm"></div>
+              <button id="lu-close" type="button" class="fe-btn-gold w-full mt-4 py-2 rounded-xl text-sm">
+                繼續戰鬥
+              </button>
+            </div>
+          </div>
+
+          <!-- Chapter Result Modal -->
+          <div id="result-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="fe-panel fe-gold-border rounded-2xl w-full max-w-md p-5 text-center">
+              <div id="res-badge" class="inline-block px-3 py-1 rounded-full text-sm font-extrabold tracking-widest bg-amber-500/20 text-amber-300 border border-amber-400/50 mb-2">
+                VICTORY
+              </div>
+              <h2 id="res-title" class="font-title text-xl font-black text-white">關卡突破！</h2>
+              <p id="res-desc" class="text-sm text-slate-300 mt-2 leading-relaxed"></p>
+              <div id="res-stats" class="mt-3 p-2.5 rounded-xl bg-slate-900/80 border border-slate-700/80 text-sm text-slate-300 flex justify-around"></div>
+              <div class="mt-4 flex gap-2 justify-center">
+                <button id="res-primary" type="button" class="fe-btn-gold px-5 py-2.5 rounded-xl text-sm">
+                  下一章
+                </button>
+                <button id="res-secondary" type="button" class="fe-btn px-4 py-2.5 rounded-xl text-sm">
+                  重玩本章
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- FULL-SCREEN Character Status & SSR Standing Illustration Showcase -->
+          <div id="status-modal" class="hidden fixed inset-0 z-50 bg-slate-950/94 backdrop-blur-md flex items-center justify-center p-0 sm:p-4">
+            <div class="fe-panel fe-gold-border sm:rounded-2xl w-full h-full max-w-[1440px] max-h-[900px] overflow-hidden flex flex-col">
+              <div class="bg-gradient-to-r from-blue-950 via-slate-900 to-indigo-950 px-4 sm:px-6 py-3 border-b border-amber-500/40 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2.5">
+                  <span class="font-title text-base sm:text-lg font-black tracking-wider text-amber-300">✨ 角色能力與專屬立繪</span>
+                  <span id="sm-team-badge" class="text-sm px-2.5 py-0.5 rounded-full font-bold bg-sky-500/20 text-sky-300">我方部隊</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button id="sm-toggle-art" type="button" class="fe-btn px-3 py-1 rounded-lg text-sm font-bold">切換：戰鬥精靈</button>
+                  <button id="sm-close-x" type="button" class="text-slate-300 hover:text-white text-base px-2.5 py-1 rounded-lg hover:bg-slate-800">✕</button>
+                </div>
+              </div>
+
+              <div class="flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-4 p-3 sm:p-4 overflow-hidden items-stretch">
+                <!-- Left: FULL UNCROPPED 3:4 SSR Character Standing Illustration (Zero UI covering art!) -->
+                <div id="sm-art-stage" class="sm:col-span-6 md:col-span-6 lg:col-span-7 rounded-2xl bg-slate-950 border border-amber-400/45 relative overflow-hidden flex items-center justify-center min-h-0 h-full cursor-pointer group p-1.5">
+                  <img id="sm-full-img" src="" alt="" class="max-w-full max-h-full w-auto h-full object-contain rounded-xl transition-transform duration-300 group-hover:scale-[1.02]" />
+                  <span class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-slate-950/75 border border-amber-400/40 text-sm text-amber-200 pointer-events-none">點擊切換對白</span>
+                </div>
+
+                <!-- Right: Name, Quote, Full Detailed Stats & Equipment -->
+                <div class="sm:col-span-6 md:col-span-6 lg:col-span-5 flex flex-col justify-between gap-2.5 min-h-0 overflow-y-auto scrollbar-thin pr-1">
+                  <div class="space-y-2.5">
+                    <div class="bg-gradient-to-r from-indigo-950/85 to-slate-900/90 border border-amber-400/45 rounded-xl px-3.5 py-2.5">
+                      <div class="flex items-baseline gap-2">
+                        <span id="sm-name" class="font-title text-lg font-black text-white">艾爾文</span>
+                        <span id="sm-cls" class="text-sm text-amber-300 font-bold">領主 ★主將</span>
+                      </div>
+                      <div id="sm-quote" class="text-sm text-amber-100/95 mt-1 leading-relaxed">「準備好同我並肩作戰未？」</div>
+                    </div>
+                    <div class="flex items-center justify-between bg-slate-900/90 border border-slate-700/80 rounded-xl px-4 py-2.5 text-sm">
+                      <span id="sm-lv" class="font-extrabold text-amber-300 text-base">LV 1</span>
+                      <span id="sm-exp" class="font-mono text-slate-200">EXP 0 / 100</span>
+                      <span id="sm-potions" class="text-emerald-300 font-bold">🧪 傷藥 x2</span>
+                    </div>
+
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5">
+                      <div class="flex justify-between text-sm mb-1">
+                        <span class="font-extrabold text-slate-200">體力 HP</span>
+                        <span id="sm-hp-text" class="font-mono font-extrabold text-emerald-300">22 / 22</span>
+                      </div>
+                      <div class="stat-bar-bg h-3.5">
+                        <div id="sm-hp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-300" style="width:100%"></div>
+                      </div>
+                    </div>
+
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5">
+                      <div class="text-sm font-bold text-amber-300/90 mb-2.5 tracking-wider">能力數值 STATUS</div>
+                      <div id="sm-stats-bars" class="space-y-2.5 text-sm"></div>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-gradient-to-r from-slate-900/95 to-indigo-950/60 border border-amber-500/35">
+                      <div class="flex items-center justify-between">
+                        <span id="sm-weapon-name" class="font-extrabold text-base text-amber-200">🗡️ 蒼穹細劍</span>
+                        <span id="sm-skill-name" class="text-sm px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold border border-amber-400/40">✦ 蒼穹連斬</span>
+                      </div>
+                      <div id="sm-weapon-meta" class="text-sm text-slate-200 mt-2 flex flex-wrap gap-x-4 gap-y-1"></div>
+                    </div>
+                  </div>
+
+                  <div class="flex gap-2.5 justify-end pt-2 border-t border-slate-800/90">
+                    <button id="sm-act-here" type="button" class="hidden fe-btn-gold px-5 py-2.5 rounded-xl text-sm shadow-lg">⚔️ 原地行動</button>
+                    <button id="sm-close" type="button" class="fe-btn px-5 py-2.5 rounded-xl text-sm">關閉面板</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- VOICEVOX Voice Pack Manager Modal -->
+          <div id="voice-modal" class="hidden fixed inset-0 z-50 bg-slate-950/88 backdrop-blur-sm flex items-center justify-center p-3">
+            <div class="fe-panel fe-gold-border rounded-2xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
+              <div class="bg-gradient-to-r from-indigo-950 via-slate-900 to-blue-950 px-4 py-3 border-b border-amber-500/40 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                  <span class="font-title text-base font-black text-amber-300">🎙️ VOICEVOX 日語配音接口</span>
+                  <span id="vm-loaded-badge" class="text-sm px-2 py-0.5 rounded-full bg-slate-800 text-sky-300 font-bold">已載入 0 個本機語音</span>
+                </div>
+                <button id="vm-close-x" type="button" class="text-slate-300 hover:text-white text-sm px-2 py-1 rounded">✕</button>
+              </div>
+              <div class="p-4 flex-1 min-h-0 overflow-y-auto scrollbar-thin space-y-3 text-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-slate-700/80 rounded-xl p-3">
+                  <div>
+                    <div class="font-bold text-white text-sm">語音播放開關（已停用機械人 TTS）</div>
+                    <div class="text-slate-400 mt-0.5">部署到 GitHub Pages 時將音檔放喺同層 <code class="text-amber-300">voices/</code> 資料夾（支援 <code class="text-sky-300">.wav</code> / <code class="text-sky-300">.mp3</code>）即自動讀取！</div>
+                  </div>
+                  <button id="vm-toggle" type="button" class="fe-btn-gold px-3.5 py-1.5 rounded-lg text-sm">語音：開</button>
+                </div>
+
+                <div class="bg-blue-950/40 border border-sky-500/40 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div class="font-bold text-sky-200">📂 即時測試本機 VOICEVOX 語音檔</div>
+                    <div class="text-slate-300 mt-0.5">可直接多選你用 VOICEVOX 匯出嘅 <code class="text-amber-200">.wav / .mp3</code> 檔，毋須上傳即可喺遊戲入面即刻試聽！</div>
+                  </div>
+                  <label class="fe-btn px-3.5 py-1.5 rounded-lg text-sm font-bold cursor-pointer shrink-0">
+                    選擇語音檔…
+                    <input id="vm-file-input" type="file" multiple accept="audio/*" class="hidden" />
+                  </label>
+                </div>
+
+                <div>
+                  <div class="font-bold text-amber-300 mb-1.5">📜 檔名對照表與推薦 VOICEVOX 聲線（點右側試播）</div>
+                  <div id="vm-script-list" class="space-y-1.5"></div>
+                </div>
+              </div>
+              <div class="px-4 py-2.5 border-t border-slate-800 flex justify-end shrink-0">
+                <button id="vm-close" type="button" class="fe-btn px-4 py-1.5 rounded-xl text-sm font-bold">關閉</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Roster Pop-up Modal (opened from Field Menu -> 我方部隊) -->
+          <div id="roster-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3">
+            <div class="fe-panel fe-gold-border rounded-2xl w-full max-w-lg max-h-[86vh] flex flex-col overflow-hidden">
+              <div class="bg-gradient-to-r from-blue-950 via-slate-900 to-indigo-950 px-4 py-2.5 border-b border-amber-500/40 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                  <span class="font-title text-sm sm:text-base font-black text-amber-300">⚔️ 我方部隊一覽</span>
+                  <span id="roster-count" class="text-sm px-2 py-0.5 rounded-full bg-slate-800 text-emerald-300 font-bold">0/0 可行動</span>
+                </div>
+                <button id="rm-close-x" type="button" class="text-slate-300 hover:text-white text-sm px-2 py-0.5 rounded">✕</button>
+              </div>
+              <div id="roster-list" class="p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2 overflow-y-auto scrollbar-thin"></div>
+              <div class="px-4 py-2 border-t border-slate-800 flex items-center justify-between text-sm text-slate-400 shrink-0">
+                <span>點擊角色立即選取並跳轉位置，點「詳情」睇全身立繪</span>
+                <button id="rm-close" type="button" class="fe-btn px-3.5 py-1 rounded-lg text-sm font-bold">關閉</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Battle Log Pop-up Modal (opened from Top Bar or Field Menu -> 戰況紀錄) -->
+          <div id="log-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3">
+            <div class="fe-panel fe-gold-border rounded-2xl w-full max-w-md max-h-[82vh] flex flex-col overflow-hidden">
+              <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 px-4 py-2.5 border-b border-amber-500/40 flex items-center justify-between shrink-0">
+                <span class="font-title text-sm sm:text-base font-black text-amber-300">📜 戰況紀錄</span>
+                <button id="lm-close-x" type="button" class="text-slate-300 hover:text-white text-sm px-2 py-0.5 rounded">✕</button>
+              </div>
+              <div id="battle-log" class="p-3.5 text-sm space-y-1.5 overflow-y-auto scrollbar-thin flex-1 text-slate-200"></div>
+              <div class="px-4 py-2 border-t border-slate-800 flex justify-end shrink-0">
+                <button id="lm-close" type="button" class="fe-btn px-3.5 py-1 rounded-lg text-sm font-bold">關閉</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Chapter Select Modal -->
+          <div id="chapter-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="fe-panel fe-gold-border rounded-2xl w-full max-w-md p-4">
+              <div class="flex items-center justify-between pb-2 border-b border-slate-700">
+                <h2 class="font-title text-base font-extrabold text-amber-300">📜 戰役章節選擇</h2>
+                <button id="ch-close" type="button" class="text-slate-400 hover:text-white text-sm px-2 py-0.5 rounded">✕</button>
+              </div>
+              <div id="ch-list" class="mt-3 space-y-2"></div>
+              <div class="mt-3 pt-2 border-t border-slate-800 flex justify-between items-center text-sm text-slate-400">
+                <span>方向鍵移動游標 · Enter 確認 · Esc 取消</span>
+                <button id="ch-reset-roster" type="button" class="text-rose-300 hover:text-rose-200 underline">重置隊伍等級</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        </div>
+        <!-- Compact Legend & Controls Bar -->
+        <div class="fe-panel rounded-xl px-2.5 py-1 flex items-center justify-between gap-2 text-sm text-slate-300 shrink-0 overflow-x-auto scrollbar-thin">
+          <div class="flex items-center gap-2 whitespace-nowrap">
+            <span class="font-bold text-amber-300">相剋：</span>
+            <span>🗡️&gt;🪓&gt;🔱&gt;🗡️</span>
+            <span class="text-slate-600">|</span>
+            <span class="text-slate-400">點空地開啟戰場選單（部隊／結束回合）</span>
+          </div>
+          <div id="status-hint" class="text-sky-300 font-semibold whitespace-nowrap">
+            點擊藍色角色移動，或點空地開啟選單
+          </div>
+        </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+    <script src="data/config.js"></script>
+  <script src="data/characters.js"></script>
+  <script src="data/chapters.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

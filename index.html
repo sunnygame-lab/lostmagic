@@ -7933,99 +7933,86 @@
         return getBattleBgInfo(primaryUnit, secondaryUnit).img;
       }
 
-      // Iconic Fire Emblem GBA Per-Fighter Terrain Battle Platform (Left & Right Independent!)
+      // Seamless Painterly RPG Tactical Ground Ring + Crisp Unclipped Terrain Pill (Blends Naturally with Painted Battle Backgrounds!)
       function drawBattleTerrainPlatform(ctx, cx, groundY, bw, bh, u) {
         const t = getUnitTileId(u);
         const onVillage = isUnitOnVillage(u);
-        const rx = bw * 0.165;
-        const ry = bh * 0.056;
-        const py = groundY + bh * 0.012;
+        const _isInPlat = Boolean(CHAPTERS[state.chapterIdx] && CHAPTERS[state.chapterIdx].isIndoor);
+        const rx = bw * 0.125;
+        const ry = bh * 0.036;
+        const py = groundY + bh * 0.004;
         ctx.save();
 
-        // Soft ambient shadow beneath platform
-        ctx.fillStyle = 'rgba(4, 8, 18, 0.52)';
-        ctx.beginPath();
-        ctx.ellipse(cx, py + ry * 0.52, rx * 1.04, ry * 0.96, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Platform palette & texture by actual terrain tile
-        const _isInPlat = Boolean(CHAPTERS[state.chapterIdx] && CHAPTERS[state.chapterIdx].isIndoor);
-        let topCol = _isInPlat ? '#a8a090' : '#5ea844', midCol = _isInPlat ? '#7a7366' : '#3f7c2d', rimCol = _isInPlat ? '#3d3830' : '#24471b', label = _isInPlat ? '🏛️ 石板地' : '🌿 平地';
+        // Palette & label per actual terrain tile (harmonized subtle glow, NO flat opaque plastic discs!)
+        let glowCol = 'rgba(226, 232, 240, 0.16)', ringCol = 'rgba(253, 224, 71, 0.34)', accentCol = '#fde68a', label = _isInPlat ? '🏛️ 石板地' : '🌿 平地';
         if (onVillage) {
-          topCol = '#d6c19c'; midCol = '#a68b60'; rimCol = '#5c4628'; label = '🏘️ 村莊';
+          glowCol = 'rgba(251, 191, 36, 0.22)'; ringCol = 'rgba(253, 224, 71, 0.58)'; accentCol = '#fef08a'; label = '🏘️ 村莊';
         } else if (t === 1) {
-          topCol = '#2f7a38'; midCol = '#1c5224'; rimCol = '#0f2e14'; label = '🌲 森林 +20%迴避';
+          glowCol = 'rgba(74, 222, 128, 0.22)'; ringCol = 'rgba(134, 239, 172, 0.55)'; accentCol = '#86efac'; label = '🌲 森林 +20%迴避';
         } else if (t === 2 || t === 6) {
-          topCol = '#d2cab6'; midCol = '#9b917c'; rimCol = '#4a4336'; label = t === 2 ? (_isInPlat ? '🏛️ 石柱 +2防/+20%迴避' : '🏰 要塞 +2防/+20%迴避') : '🧱 城牆';
+          glowCol = 'rgba(251, 191, 36, 0.22)'; ringCol = 'rgba(253, 224, 71, 0.62)'; accentCol = '#fde68a'; label = t === 2 ? (_isInPlat ? '🏛️ 石柱 +2防/+20%迴避' : '🏰 要塞 +2防/+20%迴避') : '🧱 城牆';
         } else if (t === 3) {
-          topCol = '#b89a70'; midCol = '#806444'; rimCol = '#453422'; label = '⛰️ 山脈 +2防/+30%迴避';
+          glowCol = 'rgba(217, 169, 114, 0.22)'; ringCol = 'rgba(253, 186, 116, 0.58)'; accentCol = '#fed7aa'; label = '⛰️ 山脈 +2防/+30%迴避';
         } else if (t === 5) {
-          topCol = '#9c978b'; midCol = '#757066'; rimCol = '#3b3832'; label = '🌉 石橋';
+          glowCol = 'rgba(148, 163, 184, 0.22)'; ringCol = 'rgba(203, 213, 225, 0.55)'; accentCol = '#e2e8f0'; label = '🌉 石橋';
         } else if (t === 4) {
-          topCol = '#3898dc'; midCol = '#1d68a8'; rimCol = '#103b66'; label = '🌊 水域';
+          glowCol = 'rgba(56, 189, 248, 0.26)'; ringCol = 'rgba(125, 211, 252, 0.62)'; accentCol = '#bae6fd'; label = '🌊 水域';
         } else if (t === 7) {
-          topCol = '#dc2626'; midCol = '#991b1b'; rimCol = '#f59e0b'; label = '👑 王座 +3防/+30%迴避';
+          glowCol = 'rgba(244, 63, 94, 0.26)'; ringCol = 'rgba(251, 191, 36, 0.82)'; accentCol = '#fde047'; label = '👑 王座 +3防/+30%迴避';
         }
 
-        // 3D beveled platform rim (thickness)
-        ctx.fillStyle = rimCol;
+        // 1. Soft radial ground contact shadow (blends smoothly into hand-painted floor)
+        const shG = ctx.createRadialGradient(cx, py, rx * 0.1, cx, py, rx * 1.15);
+        shG.addColorStop(0, 'rgba(6, 10, 18, 0.48)');
+        shG.addColorStop(0.65, 'rgba(6, 10, 18, 0.22)');
+        shG.addColorStop(1, 'rgba(6, 10, 18, 0)');
+        ctx.fillStyle = shG;
         ctx.beginPath();
-        ctx.ellipse(cx, py + ry * 0.24, rx, ry, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, py + 2, rx * 1.15, ry * 1.25, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Top terrain surface
-        const pg = ctx.createRadialGradient(cx, py - ry * 0.2, rx * 0.1, cx, py, rx);
-        pg.addColorStop(0, topCol);
-        pg.addColorStop(1, midCol);
-        ctx.fillStyle = pg;
+        // 2. Subtle luminous terrain mist aura on the painted floor
+        const auraG = ctx.createRadialGradient(cx, py, rx * 0.08, cx, py, rx);
+        auraG.addColorStop(0, glowCol);
+        auraG.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = auraG;
         ctx.beginPath();
         ctx.ellipse(cx, py, rx, ry, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = t === 7 ? '#fbbf24' : 'rgba(255, 255, 255, 0.26)';
-        ctx.lineWidth = t === 7 ? 2.2 : 1.4;
+
+        // 3. Delicate ornate RPG tactical double-ring filigree (zero plastic disc look!)
+        ctx.strokeStyle = ringCol;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(cx, py, rx * 0.94, ry * 0.94, 0, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Terrain-specific surface accents
-        if (t === 5 || t === 2 || t === 6) {
-          // Stone brick seams on Bridge / Fortress platform
-          ctx.strokeStyle = 'rgba(30, 28, 24, 0.35)';
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          ctx.moveTo(cx - rx * 0.72, py); ctx.lineTo(cx + rx * 0.72, py);
-          ctx.moveTo(cx - rx * 0.32, py - ry * 0.6); ctx.lineTo(cx - rx * 0.32, py + ry * 0.6);
-          ctx.moveTo(cx + rx * 0.32, py - ry * 0.6); ctx.lineTo(cx + rx * 0.32, py + ry * 0.6);
-          ctx.stroke();
-        } else if (t === 1) {
-          // Lush mossy grass tufts on Forest platform
-          ctx.fillStyle = 'rgba(134, 239, 172, 0.32)';
-          for (const ox of [-0.55, -0.18, 0.26, 0.56]) {
-            ctx.beginPath();
-            ctx.ellipse(cx + rx * ox, py + ry * 0.08, rx * 0.12, ry * 0.22, 0, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        } else if (t === 7) {
-          // Gold inner border on Royal Throne dais
-          ctx.strokeStyle = 'rgba(253, 224, 71, 0.75)';
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.ellipse(cx, py, rx * 0.82, ry * 0.76, 0, 0, Math.PI * 2);
-          ctx.stroke();
-        }
+        ctx.save();
+        ctx.setLineDash([6, 5]);
+        ctx.strokeStyle = ringCol;
+        ctx.globalAlpha = 0.65;
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.ellipse(cx, py, rx * 0.72, ry * 0.72, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
 
-        // Crisp compact terrain badge right below each fighter's platform
+        // 4. Crisp unclipped glass terrain badge neatly tucked inside the bottom edge above HP bar
         const fz = Math.max(10, Math.round(bh * 0.030));
         ctx.font = `700 ${fz}px "Noto Sans TC", sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        const twTxt = ctx.measureText(label).width + 14;
-        const bx = cx - twTxt * 0.5, by = py + ry * 1.18, bhPill = fz + 6;
-        ctx.fillStyle = 'rgba(10, 15, 28, 0.74)';
+        const twTxt = ctx.measureText(label).width + 16;
+        const bhPill = fz + 7;
+        const bx = clamp(cx - twTxt * 0.5, 8, bw - twTxt - 8);
+        const by = Math.min(bh - bhPill - 6, py + ry + 6);
+        ctx.fillStyle = 'rgba(10, 14, 24, 0.72)';
         ctx.beginPath(); ctx.roundRect(bx, by, twTxt, bhPill, bhPill * 0.5); ctx.fill();
-        ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = ringCol;
+        ctx.lineWidth = 1.1;
         ctx.stroke();
-        ctx.fillStyle = '#fef3c7';
-        ctx.fillText(label, cx, by + bhPill * 0.52);
+        ctx.fillStyle = accentCol;
+        ctx.fillText(label, bx + twTxt * 0.5, by + bhPill * 0.52);
         ctx.restore();
       }
 

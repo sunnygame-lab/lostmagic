@@ -5159,7 +5159,7 @@
             for (let i = 0; i < 32; i++) {
               const fx = (i * 11 + idx * 3) % 28 + 2;
               const fy = (i * 7 + idx * 2) % 18 + 2;
-              if (m[fy][fx] === 0) setT(fx, fy, (i % 4 === 0) ? 6 : 1);
+              if (m[fy][fx] === 0) setT(fx, fy, (i % 5 === 0) ? 3 : 1);
             }
             for (const [fx, fy] of [[8, 10], [23, 10], [15, 5], [15, 16]]) setT(fx, fy, 2);
           } else if (archetype === 'great_wall_siege') {
@@ -5236,14 +5236,50 @@
         };
         const SEIZE_CHAPTERS = new Set([9, 15, 20, 25]);
         const FOG_CHAPTERS = new Set([2, 7, 14, 19, 24, 32]);
+        const INDOOR_CHAPTERS = new Set([0, 3, 4, 12, 13, 15, 21, 25, 30, 31, 32, 35, 36]);
+        // Unique tactical battlefield mechanic for EVERY SINGLE ONE of the 41 chapters (0..40)!
         const HAZARD_BY_CH = {
+          0:  { type: 'volcano_embers', name: '王城烈火', dmg: 2, note: '奇數回合火勢蔓延，平地單位受 2 點灼傷（石柱免疫）' },
+          1:  { type: 'pillar_blessing', name: '焦土警鐘', dmg: -3, note: '每回合駐守要塞／村莊之我方額外回復 3 點 HP' },
           2:  { type: 'poison_mist', name: '紫黑毒霧', dmg: 2, note: '每回合平地單位受 2 點毒霧侵蝕（要塞可免疫）' },
-          8:  { type: 'poison_mist', name: '沼澤瘴氣', dmg: 2, note: '每回合平地單位受 2 點瘴氣侵蝕（解除淨化柱後消失）' },
-          23: { type: 'poison_mist', name: '雙塔毒霧', dmg: 2, note: '每回合平地單位受 2 點毒霧侵蝕（壓制雙塔後解除）' },
+          3:  { type: 'arena_fervor', name: '角鬥狂熱', dmg: -2, note: '偶數回合觀眾歡呼鼓舞，全體我方回復 2 點 HP' },
+          4:  { type: 'pillar_blessing', name: '議會試煉陣', dmg: -3, note: '駐守演武石柱之單位每回合額外回復 3 點 HP' },
           5:  { type: 'volcano_embers', name: '熔岩火雨', dmg: 2, note: '奇數回合平地單位受 2 點灼熱傷害（要塞／森林免疫）' },
+          6:  { type: 'tide_surge', name: '黑潮海風', dmg: -2, note: '偶數回合順風吹襲，全體我方回復 2 點 HP' },
+          7:  { type: 'pillar_blessing', name: '營火警戒', dmg: -3, note: '駐守營地要塞／森林之我方每回合回復 3 點 HP' },
+          8:  { type: 'poison_mist', name: '沼澤瘴氣', dmg: 2, note: '每回合平地單位受 2 點瘴氣侵蝕（解除淨化柱後消失）' },
+          9:  { type: 'volcano_embers', name: '赤岩熱浪', dmg: 2, note: '奇數回合赤岩熱浪灼傷平地單位 2 點（要塞／森林免疫）' },
+          10: { type: 'pillar_blessing', name: '黃金之壁加護', dmg: -4, note: '死守要塞之我方每回合額外回復 4 點 HP' },
+          11: { type: 'blizzard_chill', name: '星輝寒風', dmg: 2, note: '每 3 回合高地寒風造成 2 點凍傷（要塞／森林免疫）' },
+          12: { type: 'pillar_blessing', name: '秘法迴廊共鳴', dmg: -3, note: '駐守秘法石柱之我方每回合額外回復 3 點 HP' },
+          13: { type: 'eclipse_pulse', name: '星象秘庫脈動', dmg: 2, note: '奇數回合魔力亂流造成 2 點傷害（石柱免疫）' },
+          14: { type: 'hot_spring', name: '秘湯回復', dmg: -4, note: '溫泉蒸汽每回合為全體我方回復 4 點 HP' },
+          15: { type: 'poison_mist', name: '毒酒暗香', dmg: 2, note: '宴會廳迷香每回合造成 2 點侵蝕（石柱免疫）' },
+          16: { type: 'tide_surge', name: '怒濤拍艦', dmg: 2, note: '每 3 回合巨浪拍擊甲板，造成 2 點水壓傷害（橋樑／要塞免疫）' },
+          17: { type: 'arena_fervor', name: '解放戰嚎', dmg: -2, note: '偶數回合戰俘呼應鼓舞，全體我方回復 2 點 HP' },
+          18: { type: 'blizzard_chill', name: '北境暴雪', dmg: 2, note: '奇數回合暴風雪造成 2 點凍傷（要塞／森林免疫）' },
+          19: { type: 'eclipse_pulse', name: '血月魔瘴', dmg: 2, note: '奇數回合血月侵蝕平地單位 2 點（破壞祭壇後解除）' },
+          20: { type: 'volcano_embers', name: '赤鐵砲擊', dmg: 2, note: '奇數回合堡壘砲火波及平地單位 2 點（要塞／森林免疫）' },
+          21: { type: 'pillar_blessing', name: '太古星脈湧動', dmg: -4, note: '駐守古墓石柱之我方每回合回復 4 點 HP' },
+          22: { type: 'arena_fervor', name: '故國義憤', dmg: -3, note: '偶數回合義軍士氣高漲，全體我方回復 3 點 HP' },
+          23: { type: 'poison_mist', name: '雙塔毒霧', dmg: 2, note: '每回合平地單位受 2 點毒霧侵蝕（壓制雙塔後解除）' },
+          24: { type: 'lightning_storm', name: '王陵雷雨', dmg: 3, note: '偶數回合暴雨落雷劈擊暴露平地單位 3 點（要塞／森林免疫）' },
+          25: { type: 'arena_fervor', name: '王都光復之誓', dmg: -3, note: '偶數回合王都聖光響應，全體我方回復 3 點 HP' },
+          26: { type: 'volcano_embers', name: '鍛爐黑煙', dmg: 2, note: '奇數回合工業濃煙灼傷平地單位 2 點（要塞／森林免疫）' },
           27: { type: 'volcano_embers', name: '砲火餘燼', dmg: 2, note: '奇數回合平地單位受 2 點砲火波及（摧毀砲台後解除）' },
-          34: { type: 'volcano_embers', name: '赤龍烈焰', dmg: 2, note: '奇數回合平地單位受 2 點烈焰灼傷' },
-          14: { type: 'hot_spring', name: '秘湯回復', dmg: -4, note: '溫泉蒸汽每回合為我方回復 4 點 HP' }
+          28: { type: 'pillar_blessing', name: '黑鐵長城防線', dmg: -3, note: '佔據長城要塞之我方每回合回復 3 點 HP' },
+          29: { type: 'lightning_storm', name: '災厄裂地雷', dmg: 3, note: '偶數回合魔塔落雷波及平地單位 3 點（要塞免疫）' },
+          30: { type: 'arena_fervor', name: '二十五猛漢合流', dmg: -3, note: '偶數回合全員士氣爆發，全體我方回復 3 點 HP' },
+          31: { type: 'arena_fervor', name: '鐵血鬥志', dmg: -3, note: '偶數回合懸空鬥技場熱血沸騰，全體我方回復 3 點 HP' },
+          32: { type: 'eclipse_pulse', name: '重力翻轉衝擊', dmg: 2, note: '奇數回合重力亂流造成 2 點傷害（解除星脈陣後消失）' },
+          33: { type: 'tide_surge', name: '天空罡風', dmg: -2, note: '偶數回合順風護體，全體我方回復 2 點 HP' },
+          34: { type: 'volcano_embers', name: '赤龍烈焰', dmg: 2, note: '奇數回合平地單位受 2 點烈焰灼傷（要塞免疫）' },
+          35: { type: 'eclipse_pulse', name: '火土鎖鏈反噬', dmg: 2, note: '奇數回合鎖鏈衝擊造成 2 點傷害（斬斷鎖鏈核後解除）' },
+          36: { type: 'eclipse_pulse', name: '紅衣審判結界', dmg: 2, note: '奇數回合審判魔光造成 2 點傷害（斬斷鎖鏈核後解除）' },
+          37: { type: 'lightning_storm', name: '星蝕雷殛', dmg: 3, note: '偶數回合星蝕雷光轟擊平地單位 3 點（要塞免疫）' },
+          38: { type: 'eclipse_pulse', name: '虛空魔神脈衝', dmg: 3, note: '奇數回合虛空震盪造成 3 點傷害（破壞浮游核後解除）' },
+          39: { type: 'arena_fervor', name: '四國聖印共鳴', dmg: -4, note: '偶數回合四國聖印祝福，全體我方回復 4 點 HP' },
+          40: { type: 'eclipse_pulse', name: '終焉星蝕潮汐', dmg: 3, note: '奇數回合星蝕衝擊 3 點（要塞免疫），偶數回合聖印回血 3 點' }
         };
 
         return CHAPTER_BLUEPRINTS.map((bp, idx) => {
@@ -5328,9 +5364,11 @@
             escortSpec = { ...escortSpec, goal: escortSpec.goal.map((g) => ({ x: scaleX(g.x), y: scaleY(g.y) })) };
             escapeTiles = escortSpec.goal;
           }
-          // Carve non-rectangular battlefield silhouettes (octagon, island, hourglass canyon, L-wing, coastal coves)
-          // while strictly protecting bridges, forts, thrones, and objective anchors
+          const isIndoor = INDOOR_CHAPTERS.has(idx);
+          const inMap = (px, py) => px >= 0 && px < mapCols && py >= 0 && py < mapRows;
+          // Carve non-rectangular silhouettes & per-chapter landmarks while strictly protecting bridges, forts, thrones, and objective anchors
           const isProtectedTile = (px, py) => {
+            if (!inMap(px, py)) return true;
             const cur = map[py]?.[px];
             if (cur === 2 || cur === 5 || cur === 7) return true;
             if (seizeTile && Math.abs(px - seizeTile.x) <= 2 && Math.abs(py - seizeTile.y) <= 2) return true;
@@ -5340,6 +5378,75 @@
             for (const et of (escapeTiles || [])) if (Math.abs(px - et.x) <= 2 && Math.abs(py - et.y) <= 2) return true;
             return false;
           };
+          // Unique per-chapter architectural / geographical signature landmark so NO two maps play the same!
+          const midX = Math.floor(mapCols / 2), midY = Math.floor(mapRows / 2);
+          if (idx === 14) {
+            // Ch 14 Hot Spring Camp: central steaming spring basin + bamboo/forest ring
+            for (let y = midY - 2; y <= midY + 2; y++) {
+              for (let x = midX - 3; x <= midX + 3; x++) {
+                if (!isProtectedTile(x, y) && inMap(x, y)) map[y][x] = (Math.abs(x - midX) <= 2 && Math.abs(y - midY) <= 1) ? 4 : 1;
+              }
+            }
+          } else if (idx === 16) {
+            // Ch 16 Naval Warships: 3 parallel warship decks separated by deep sea & connected by boarding bridges
+            for (let y = 1; y < mapRows - 1; y++) {
+              for (let x = 1; x < mapCols - 1; x++) {
+                if (isProtectedTile(x, y)) continue;
+                const isGap = (x === Math.floor(mapCols * 0.34) || x === Math.floor(mapCols * 0.34) + 1 || x === Math.floor(mapCols * 0.66) || x === Math.floor(mapCols * 0.66) + 1);
+                if (isGap) map[y][x] = (Math.abs(y - midY) <= 1 || y === 4 || y === mapRows - 5) ? 5 : 4;
+              }
+            }
+          } else if (idx === 18) {
+            // Ch 18 Frozen Broken Bridge: wide frozen river with ONE heroic 2-wide central stone bridge choke-point!
+            for (let x = 0; x < mapCols; x++) {
+              for (let dy = -1; dy <= 1; dy++) {
+                const ry = midY + dy;
+                if (inMap(x, ry) && !isProtectedTile(x, ry)) {
+                  map[ry][x] = (x === midX || x === midX - 1) ? 5 : 4;
+                }
+              }
+            }
+          } else if (idx === 23) {
+            // Ch 23 Twin Canyon Fortresses: flanking twin ridges + central valley pass
+            for (let y = 3; y < mapRows - 3; y++) {
+              for (const cx of [Math.floor(mapCols * 0.28), Math.floor(mapCols * 0.72)]) {
+                if (Math.abs(y - midY) > 2 && !isProtectedTile(cx, y)) map[y][cx] = 3;
+              }
+            }
+          } else if (idx === 24) {
+            // Ch 24 Rainy Royal Mausoleum: sacred central stone island ringed by storm moat + 4 cardinal bridges
+            for (let x = midX - 5; x <= midX + 5; x++) {
+              for (const ry of [midY - 4, midY + 4]) {
+                if (inMap(x, ry) && !isProtectedTile(x, ry)) map[ry][x] = (Math.abs(x - midX) <= 1) ? 5 : 4;
+              }
+            }
+          } else if (idx === 37 || idx === 40) {
+            // Ch 37 / 40 Eclipse Sanctum: dramatic star-cross floating void chasms with 4 stone sky-bridges
+            for (let y = 2; y < mapRows - 2; y++) {
+              for (let x = 2; x < mapCols - 2; x++) {
+                const nearAxis = Math.abs(x - midX) <= 2 || Math.abs(y - midY) <= 2;
+                const dist = Math.hypot((x - midX) / (mapCols * 0.42), (y - midY) / (mapRows * 0.42));
+                if (!nearAxis && dist > 0.78 && dist < 1.05 && !isProtectedTile(x, y)) map[y][x] = 4;
+              }
+            }
+          } else if (isIndoor) {
+            // Ensure indoor chapters have NO stray outdoor forests/mountains (replace with clean pillars or open floor)
+            for (let y = 0; y < mapRows; y++) {
+              for (let x = 0; x < mapCols; x++) {
+                if (map[y][x] === 1 || map[y][x] === 3) map[y][x] = 0;
+              }
+            }
+          } else if (![10, 20, 28, 29].includes(idx)) {
+            // Outdoor non-siege wilderness chapters: never leave stray isolated castle wall blocks on open plains!
+            for (let y = 1; y < mapRows - 1; y++) {
+              for (let x = 1; x < mapCols - 1; x++) {
+                if (map[y][x] === 6) {
+                  const adjW = (map[y - 1][x] === 6 ? 1 : 0) + (map[y + 1][x] === 6 ? 1 : 0) + (map[y][x - 1] === 6 ? 1 : 0) + (map[y][x + 1] === 6 ? 1 : 0);
+                  if (adjW <= 1) map[y][x] = 1;
+                }
+              }
+            }
+          }
           if (dim.shape === 'octagon') {
             const cut = Math.max(4, Math.floor(Math.min(mapCols, mapRows) * 0.24));
             for (let y = 0; y < mapRows; y++) {
@@ -5747,6 +5854,7 @@
             surviveTurns,
             reinforcements,
             hazard,
+            isIndoor,
             fogOfWar
           };
         });
@@ -7841,13 +7949,14 @@
         ctx.fill();
 
         // Platform palette & texture by actual terrain tile
-        let topCol = '#5ea844', midCol = '#3f7c2d', rimCol = '#24471b', label = '🌿 平地';
+        const _isInPlat = Boolean(CHAPTERS[state.chapterIdx] && CHAPTERS[state.chapterIdx].isIndoor);
+        let topCol = _isInPlat ? '#a8a090' : '#5ea844', midCol = _isInPlat ? '#7a7366' : '#3f7c2d', rimCol = _isInPlat ? '#3d3830' : '#24471b', label = _isInPlat ? '🏛️ 石板地' : '🌿 平地';
         if (onVillage) {
           topCol = '#d6c19c'; midCol = '#a68b60'; rimCol = '#5c4628'; label = '🏘️ 村莊';
         } else if (t === 1) {
           topCol = '#2f7a38'; midCol = '#1c5224'; rimCol = '#0f2e14'; label = '🌲 森林 +20%迴避';
         } else if (t === 2 || t === 6) {
-          topCol = '#d2cab6'; midCol = '#9b917c'; rimCol = '#4a4336'; label = t === 2 ? '🏰 要塞 +2防/+20%迴避' : '🧱 城牆';
+          topCol = '#d2cab6'; midCol = '#9b917c'; rimCol = '#4a4336'; label = t === 2 ? (_isInPlat ? '🏛️ 石柱 +2防/+20%迴避' : '🏰 要塞 +2防/+20%迴避') : '🧱 城牆';
         } else if (t === 3) {
           topCol = '#b89a70'; midCol = '#806444'; rimCol = '#453422'; label = '⛰️ 山脈 +2防/+30%迴避';
         } else if (t === 5) {
@@ -8058,20 +8167,36 @@
           if (state.activeRescues && state.activeRescues.some((rn) => rn.x === nx && rn.y === ny)) return true;
           return false;
         };
-        const isCastleFloor = theme.name === 'castle';
+        const curChCache = CHAPTERS[state.chapterIdx || 0];
+        const isIndoorFloor = Boolean(curChCache && curChCache.isIndoor);
+        const isCastleFloor = theme.name === 'castle' || isIndoorFloor;
+        const isArenaFloor = Boolean(curChCache && (curChCache.id === 3 || curChCache.id === 4 || curChCache.id === 31));
         for (let y = 0; y < ROWS; y++) {
           for (let x = 0; x < COLS; x++) {
             const px = x * tw, py = y * th;
             const tv = state.map[y][x];
-            if (isCastleFloor) {
-              // Crisp FE GBA interior castle flagstone tiles
+            if (isArenaFloor) {
+              // Crisp FE GBA Colosseum / Arena sunlit sandy courtyard floor
               const warm = (x + y) % 2 === 0;
-              tcCtx.fillStyle = warm ? '#9b9384' : '#8e8677';
+              tcCtx.fillStyle = theme.name === 'abyss'
+                ? (warm ? '#493c66' : '#3f3359')
+                : (warm ? '#d6be8e' : '#cbb180');
               tcCtx.fillRect(px, py, tw + 0.5, th + 0.5);
-              tcCtx.strokeStyle = 'rgba(42, 36, 30, 0.28)';
+              tcCtx.fillStyle = theme.name === 'abyss' ? 'rgba(196,181,253,0.08)' : 'rgba(255,248,220,0.16)';
+              tcCtx.fillRect(px + 2, py + 2, tw - 4, 2);
+            } else if (isCastleFloor) {
+              // Crisp FE GBA interior castle / arcane hall flagstone tiles
+              const warm = (x + y) % 2 === 0;
+              tcCtx.fillStyle = theme.name === 'abyss'
+                ? (warm ? '#3b335c' : '#322b4f')
+                : theme.name === 'twilight'
+                ? (warm ? '#5c667a' : '#505a6d')
+                : (warm ? '#9b9384' : '#8e8677');
+              tcCtx.fillRect(px, py, tw + 0.5, th + 0.5);
+              tcCtx.strokeStyle = 'rgba(24, 20, 32, 0.28)';
               tcCtx.lineWidth = 1;
               tcCtx.strokeRect(px + 1, py + 1, tw - 2, th - 2);
-              tcCtx.fillStyle = 'rgba(255, 248, 232, 0.14)';
+              tcCtx.fillStyle = theme.name === 'abyss' ? 'rgba(192, 132, 252, 0.12)' : 'rgba(255, 248, 232, 0.14)';
               tcCtx.fillRect(px + 2, py + 2, tw - 4, 2);
             } else {
               drawGrassBase(tcCtx, px, py, tw, th, x, y, tv === 1 || tv === 3, theme);
@@ -8672,6 +8797,50 @@
                 drawFEPeak(px + tw * 1.0, py + th * 0.88, tw * 0.76, th * 0.82);
               }
             } else if (t === 2) {
+              if (isIndoorFloor) {
+                // Iconic Fire Emblem GBA Indoor Carved Marble Pillar & Healing Rune Dais (+2 DEF / +20% AVO)
+                tcCtx.save();
+                const cxP = px + tw * 0.5, cyP = py + th * 0.54;
+                // Soft stone plinth shadow
+                tcCtx.fillStyle = 'rgba(10, 12, 24, 0.44)';
+                tcCtx.beginPath();
+                tcCtx.ellipse(cxP + 3, py + th * 0.84, tw * 0.36, th * 0.14, 0, 0, Math.PI * 2);
+                tcCtx.fill();
+                // Octagonal carved stone base plinth
+                const bwP = tw * 0.64, bhP = th * 0.24;
+                tcCtx.fillStyle = theme.name === 'abyss' ? '#584b82' : '#c8c0ae';
+                tcCtx.fillRect(cxP - bwP * 0.5, py + th * 0.66, bwP, bhP);
+                tcCtx.strokeStyle = '#383430';
+                tcCtx.lineWidth = 1.2;
+                tcCtx.strokeRect(cxP - bwP * 0.5, py + th * 0.66, bwP, bhP);
+                // Fluted cylindrical marble column shaft
+                const swP = tw * 0.42, shP = th * 0.50;
+                const colG = tcCtx.createLinearGradient(cxP - swP * 0.5, 0, cxP + swP * 0.5, 0);
+                if (theme.name === 'abyss') {
+                  colG.addColorStop(0, '#a78bfa'); colG.addColorStop(0.5, '#6d58a8'); colG.addColorStop(1, '#3b2d66');
+                } else {
+                  colG.addColorStop(0, '#f3efe2'); colG.addColorStop(0.5, '#d4cbb6'); colG.addColorStop(1, '#8c8370');
+                }
+                tcCtx.fillStyle = colG;
+                tcCtx.fillRect(cxP - swP * 0.5, py + th * 0.20, swP, shP);
+                tcCtx.strokeStyle = '#383430';
+                tcCtx.strokeRect(cxP - swP * 0.5, py + th * 0.20, swP, shP);
+                // Fluting vertical grooves
+                tcCtx.strokeStyle = 'rgba(40, 36, 30, 0.26)';
+                tcCtx.lineWidth = 1;
+                tcCtx.beginPath();
+                tcCtx.moveTo(cxP - swP * 0.16, py + th * 0.24); tcCtx.lineTo(cxP - swP * 0.16, py + th * 0.66);
+                tcCtx.moveTo(cxP + swP * 0.16, py + th * 0.24); tcCtx.lineTo(cxP + swP * 0.16, py + th * 0.66);
+                tcCtx.stroke();
+                // Ornate gilded pillar capital & subtle healing rune crystal
+                tcCtx.fillStyle = theme.name === 'abyss' ? '#c084fc' : '#f59e0b';
+                tcCtx.fillRect(cxP - bwP * 0.48, py + th * 0.10, bwP * 0.96, th * 0.12);
+                tcCtx.strokeStyle = '#452b0e';
+                tcCtx.strokeRect(cxP - bwP * 0.48, py + th * 0.10, bwP * 0.96, th * 0.12);
+                tcCtx.fillStyle = '#fef08a';
+                tcCtx.beginPath(); tcCtx.arc(cxP, py + th * 0.16, tw * 0.06, 0, Math.PI * 2); tcCtx.fill();
+                tcCtx.restore();
+              } else {
               // Iconic Fire Emblem GBA Square Cream-Stone Fortress Keep (+2 DEF / +20% AVO / Heal!)
               tcCtx.save();
               const fx = px + tw * 0.10, fy = py + th * 0.14;
@@ -8738,6 +8907,7 @@
               tcCtx.closePath();
               tcCtx.fill();
               tcCtx.restore();
+              }
             } else if (t === 6) {
               // Beautified FE GBA Auto-Tiling Crenellated Castle Stone Wall & 3D Masonry Face
               const wN = isType(x, y - 1, 6), wS = isType(x, y + 1, 6), wW = isType(x - 1, y, 6), wE = isType(x + 1, y, 6);
@@ -9616,10 +9786,21 @@
 
       function updateTerrainHUD(x, y) {
         if (!inBounds(x, y)) return;
+        const _isIn = Boolean(CHAPTERS[state.chapterIdx] && CHAPTERS[state.chapterIdx].isIndoor);
         const ter = TERRAIN[state.map[y][x]];
-        ui.terIcon.textContent = ter.icon;
-        ui.terName.textContent = ter.name;
-        ui.terNote.textContent = ter.note;
+        if (_isIn && state.map[y][x] === 2) {
+          ui.terIcon.textContent = '🏛️';
+          ui.terName.textContent = '戰術石柱';
+          ui.terNote.textContent = '室內掩體石柱，提供高額防禦迴避並回復 HP';
+        } else if (_isIn && state.map[y][x] === 0) {
+          ui.terIcon.textContent = '🏛️';
+          ui.terName.textContent = '石板地';
+          ui.terNote.textContent = '室內平坦石板通道';
+        } else {
+          ui.terIcon.textContent = ter.icon;
+          ui.terName.textContent = ter.name;
+          ui.terNote.textContent = ter.note;
+        }
         ui.terDef.textContent = `+${ter.def}`;
         ui.terAvo.textContent = `+${ter.avo}%`;
       }
@@ -12794,28 +12975,52 @@
         const curChHaz = CHAPTERS[state.chapterIdx];
         if (curChHaz && curChHaz.hazard && !state.hazardCleared) {
           const hz = curChHaz.hazard;
-          if (hz.type === 'hot_spring') {
+          if (hz.type === 'hot_spring' || (hz.type === 'arena_fervor' && state.turn % 2 === 0) || (hz.type === 'tide_surge' && hz.dmg < 0 && state.turn % 2 === 0) || (hz.type === 'eclipse_pulse' && curChHaz.id === 40 && state.turn % 2 === 0)) {
+            const healAmt = Math.max(2, Math.abs(hz.dmg || 3));
+            let hCnt = 0;
             for (const u of state.units) {
               if (u.alive && u.team === 'player' && u.hp < u.maxHp) {
-                const rec = Math.min(u.maxHp - u.hp, 4);
+                const rec = Math.min(u.maxHp - u.hp, healAmt);
                 u.hp += rec;
-                addFloatingText(u.x, u.y, `♨️+${rec}`, '#6ee7b7');
+                addFloatingText(u.x, u.y, `✨+${rec}`, '#6ee7b7');
+                hCnt++;
               }
             }
-            addLog(`♨️ 【${hz.name}】山谷秘湯蒸汽為全體我方回復 4 點 HP！`, 'good');
-          } else if (hz.type === 'poison_mist' || (hz.type === 'volcano_embers' && state.turn % 2 === 1)) {
+            if (hCnt > 0) addLog(`✨ 【${hz.name}】${hz.note}`, 'good');
+          } else if (hz.type === 'pillar_blessing') {
+            const healAmt = Math.max(2, Math.abs(hz.dmg || 3));
+            let hCnt = 0;
+            for (const u of state.units) {
+              if (u.alive && u.team === 'player' && u.hp < u.maxHp) {
+                const tid = state.map[u.y][u.x];
+                if (tid === 2 || tid === 7 || tid === 1) {
+                  const rec = Math.min(u.maxHp - u.hp, healAmt);
+                  u.hp += rec;
+                  addFloatingText(u.x, u.y, `🏛️+${rec}`, '#fde047');
+                  hCnt++;
+                }
+              }
+            }
+            if (hCnt > 0) addLog(`🏛️ 【${hz.name}】${hz.note}`, 'good');
+          } else if (
+            hz.type === 'poison_mist'
+            || ((hz.type === 'volcano_embers' || hz.type === 'eclipse_pulse') && state.turn % 2 === 1)
+            || (hz.type === 'lightning_storm' && state.turn % 2 === 0)
+            || ((hz.type === 'blizzard_chill' || (hz.type === 'tide_surge' && hz.dmg > 0)) && state.turn % 3 === 0)
+          ) {
             let hitCnt = 0;
             for (const u of state.units) {
               if (u.alive && u.team === 'player') {
                 const tid = state.map[u.y][u.x];
-                if (tid !== 2 && tid !== 7 && !(hz.type === 'volcano_embers' && tid === 1)) {
+                const immune = tid === 2 || tid === 7 || (hz.type !== 'poison_mist' && hz.type !== 'eclipse_pulse' && tid === 1) || (hz.type === 'tide_surge' && tid === 5);
+                if (!immune) {
                   u.hp = Math.max(1, u.hp - hz.dmg);
-                  addFloatingText(u.x, u.y, `-${hz.dmg}`, '#c084fc');
+                  addFloatingText(u.x, u.y, `-${hz.dmg}`, hz.type === 'lightning_storm' ? '#facc15' : '#c084fc');
                   hitCnt++;
                 }
               }
             }
-            if (hitCnt > 0) addLog(`🌫️ 【${hz.name}】${hz.note}`, 'bad');
+            if (hitCnt > 0) addLog(`⚡ 【${hz.name}】${hz.note}`, 'bad');
           }
         }
 

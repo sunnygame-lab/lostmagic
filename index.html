@@ -4045,16 +4045,10 @@
       async function preloadCurrentChapterAssets(label = '') {
         const ch = CHAPTERS[state.chapterIdx] || CHAPTERS[0];
         const keys = [];
-        // Battle background for current biome
-        const biomeBg = {
-          meadow: 'battle_bg', autumn: 'battle_bg_autumn', twilight: 'battle_bg_twilight',
-          harbor: 'battle_bg_harbor', castle: 'battle_bg_castle', fortress: 'battle_bg_castle',
-          snow: 'battle_bg_snow', lava: 'battle_bg_lava', ruins: 'battle_bg_ruins',
-          desert: 'battle_bg_desert', forest: 'battle_bg', mountain: 'battle_bg_mountain',
-          throne: 'battle_bg_castle', tower: 'battle_bg_ruins'
-        }[ch?.biome || 'meadow'] || 'battle_bg';
-        if (biomeBg in ART_PATHS) keys.push(biomeBg);
-        if ('battle_bg' in ART_PATHS) keys.push('battle_bg');
+        // Preload ALL terrain & biome battle backgrounds so combat backgrounds switch immediately by tile terrain!
+        for (const bgKey of ['battle_bg', 'battle_bg_autumn', 'battle_bg_castle', 'battle_bg_harbor', 'battle_bg_snow', 'battle_bg_twilight', 'battle_bg_volcano', 'battle_bg_abyss']) {
+          if (bgKey in ART_PATHS) keys.push(bgKey);
+        }
 
         // Collect all units currently on the chapter map
         (state.units || []).forEach((u) => {
@@ -7760,9 +7754,21 @@
         return MAP_THEMES[(state.chapterIdx || 0) % MAP_THEMES.length];
       }
 
-      function getBattleBg() {
+      function getUnitTileId(u) {
+        if (!u || !state.map) return 0;
+        const ux = Math.round(u.x), uy = Math.round(u.y);
+        return inBounds(ux, uy) ? state.map[uy][ux] : 0;
+      }
+
+      function isUnitOnVillage(u) {
+        if (!u || !state.activeRescues) return false;
+        const ux = Math.round(u.x), uy = Math.round(u.y);
+        return state.activeRescues.some((rn) => rn.x === ux && rn.y === uy);
+      }
+
+      function getBattleBgInfo(primaryUnit = null, secondaryUnit = null) {
         const theme = getMapTheme();
-        const keyMap = {
+        const biomeKeyMap = {
           meadow: 'battle_bg',
           autumn: 'battle_bg_autumn',
           twilight: 'battle_bg_twilight',
@@ -7772,8 +7778,146 @@
           harbor: 'battle_bg_harbor',
           abyss: 'battle_bg_abyss'
         };
-        const k = keyMap[theme.name] || 'battle_bg';
-        return (IMG[k] && IMG[k].complete && IMG[k].naturalWidth > 0) ? IMG[k] : IMG.battle_bg;
+        const t1 = primaryUnit ? getUnitTileId(primaryUnit) : 0;
+        const t2 = secondaryUnit ? getUnitTileId(secondaryUnit) : 0;
+        // Prefer defender's (primary) terrain if non-plain, otherwise attacker's non-plain terrain
+        const t = (t1 !== 0) ? t1 : t2;
+
+        let k = biomeKeyMap[theme.name] || 'battle_bg';
+        let filter = '';
+        let tint = null;
+
+        if (t === 2 || t === 6 || t === 7) {
+          // Fortress / Castle Wall / Royal Throne -> Stone Castle Keep
+          k = (theme.name === 'abyss') ? 'battle_bg_abyss' : 'battle_bg_castle';
+          if (t === 7) tint = 'rgba(245, 158, 11, 0.14)';
+          else if (theme.name === 'twilight') filter = 'brightness(0.76) hue-rotate(14deg)';
+        } else if (t === 5 || t === 4) {
+          // Stone Bridge / Water -> Coastal Harbor / Bridge Waterfront
+          k = (theme.name === 'volcano') ? 'battle_bg_volcano' : (theme.name === 'abyss') ? 'battle_bg_abyss' : 'battle_bg_harbor';
+          if (theme.name === 'twilight') filter = 'brightness(0.72) saturate(0.88) hue-rotate(16deg)';
+        } else if (t === 1) {
+          // Forest Grove -> Woodland Backdrop tinted to match biome foliage!
+          if (theme.name === 'twilight') {
+            k = 'battle_bg_twilight';
+          } else if (theme.name === 'abyss') {
+            k = 'battle_bg_abyss';
+          } else {
+            k = 'battle_bg_autumn';
+            if (theme.name === 'meadow' || theme.name === 'harbor') filter = 'hue-rotate(64deg) saturate(1.12)';
+            else if (theme.name === 'highland') filter = 'hue-rotate(84deg) saturate(0.82) brightness(1.04)';
+          }
+        } else if (t === 3) {
+          // Mountain Peak -> Craggy Alpine / Volcanic Ridge
+          if (theme.name === 'volcano') k = 'battle_bg_volcano';
+          else if (theme.name === 'abyss') k = 'battle_bg_abyss';
+          else {
+            k = 'battle_bg_snow';
+            if (theme.name === 'meadow' || theme.name === 'autumn') filter = 'sepia(0.32) saturate(1.12) brightness(0.95)';
+            else if (theme.name === 'twilight') filter = 'brightness(0.72) saturate(0.9)';
+          }
+        }
+        const img = (IMG[k] && IMG[k].complete && IMG[k].naturalWidth > 0) ? IMG[k] : IMG.battle_bg;
+        return { img, filter, tint, terrainId: t };
+      }
+
+      function getBattleBg(primaryUnit = null, secondaryUnit = null) {
+        return getBattleBgInfo(primaryUnit, secondaryUnit).img;
+      }
+
+      // Iconic Fire Emblem GBA Per-Fighter Terrain Battle Platform (Left & Right Independent!)
+      function drawBattleTerrainPlatform(ctx, cx, groundY, bw, bh, u) {
+        const t = getUnitTileId(u);
+        const onVillage = isUnitOnVillage(u);
+        const rx = bw * 0.165;
+        const ry = bh * 0.056;
+        const py = groundY + bh * 0.012;
+        ctx.save();
+
+        // Soft ambient shadow beneath platform
+        ctx.fillStyle = 'rgba(4, 8, 18, 0.52)';
+        ctx.beginPath();
+        ctx.ellipse(cx, py + ry * 0.52, rx * 1.04, ry * 0.96, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Platform palette & texture by actual terrain tile
+        let topCol = '#5ea844', midCol = '#3f7c2d', rimCol = '#24471b', label = '🌿 平地';
+        if (onVillage) {
+          topCol = '#d6c19c'; midCol = '#a68b60'; rimCol = '#5c4628'; label = '🏘️ 村莊';
+        } else if (t === 1) {
+          topCol = '#2f7a38'; midCol = '#1c5224'; rimCol = '#0f2e14'; label = '🌲 森林 +20%迴避';
+        } else if (t === 2 || t === 6) {
+          topCol = '#d2cab6'; midCol = '#9b917c'; rimCol = '#4a4336'; label = t === 2 ? '🏰 要塞 +2防/+20%迴避' : '🧱 城牆';
+        } else if (t === 3) {
+          topCol = '#b89a70'; midCol = '#806444'; rimCol = '#453422'; label = '⛰️ 山脈 +2防/+30%迴避';
+        } else if (t === 5) {
+          topCol = '#9c978b'; midCol = '#757066'; rimCol = '#3b3832'; label = '🌉 石橋';
+        } else if (t === 4) {
+          topCol = '#3898dc'; midCol = '#1d68a8'; rimCol = '#103b66'; label = '🌊 水域';
+        } else if (t === 7) {
+          topCol = '#dc2626'; midCol = '#991b1b'; rimCol = '#f59e0b'; label = '👑 王座 +3防/+30%迴避';
+        }
+
+        // 3D beveled platform rim (thickness)
+        ctx.fillStyle = rimCol;
+        ctx.beginPath();
+        ctx.ellipse(cx, py + ry * 0.24, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Top terrain surface
+        const pg = ctx.createRadialGradient(cx, py - ry * 0.2, rx * 0.1, cx, py, rx);
+        pg.addColorStop(0, topCol);
+        pg.addColorStop(1, midCol);
+        ctx.fillStyle = pg;
+        ctx.beginPath();
+        ctx.ellipse(cx, py, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = t === 7 ? '#fbbf24' : 'rgba(255, 255, 255, 0.26)';
+        ctx.lineWidth = t === 7 ? 2.2 : 1.4;
+        ctx.stroke();
+
+        // Terrain-specific surface accents
+        if (t === 5 || t === 2 || t === 6) {
+          // Stone brick seams on Bridge / Fortress platform
+          ctx.strokeStyle = 'rgba(30, 28, 24, 0.35)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(cx - rx * 0.72, py); ctx.lineTo(cx + rx * 0.72, py);
+          ctx.moveTo(cx - rx * 0.32, py - ry * 0.6); ctx.lineTo(cx - rx * 0.32, py + ry * 0.6);
+          ctx.moveTo(cx + rx * 0.32, py - ry * 0.6); ctx.lineTo(cx + rx * 0.32, py + ry * 0.6);
+          ctx.stroke();
+        } else if (t === 1) {
+          // Lush mossy grass tufts on Forest platform
+          ctx.fillStyle = 'rgba(134, 239, 172, 0.32)';
+          for (const ox of [-0.55, -0.18, 0.26, 0.56]) {
+            ctx.beginPath();
+            ctx.ellipse(cx + rx * ox, py + ry * 0.08, rx * 0.12, ry * 0.22, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (t === 7) {
+          // Gold inner border on Royal Throne dais
+          ctx.strokeStyle = 'rgba(253, 224, 71, 0.75)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.ellipse(cx, py, rx * 0.82, ry * 0.76, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Crisp compact terrain badge right below each fighter's platform
+        const fz = Math.max(10, Math.round(bh * 0.030));
+        ctx.font = `700 ${fz}px "Noto Sans TC", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const twTxt = ctx.measureText(label).width + 14;
+        const bx = cx - twTxt * 0.5, by = py + ry * 1.18, bhPill = fz + 6;
+        ctx.fillStyle = 'rgba(10, 15, 28, 0.74)';
+        ctx.beginPath(); ctx.roundRect(bx, by, twTxt, bhPill, bhPill * 0.5); ctx.fill();
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillText(label, cx, by + bhPill * 0.52);
+        ctx.restore();
       }
 
       // Persistent ambient motes (fireflies / golden pollen / drifting leaves)
@@ -10999,13 +11143,20 @@
           bCtx.scale(anim.camZoom, anim.camZoom);
           bCtx.translate(-bw * 0.5, -bh * 0.5);
 
-          // 1. Illustrated Medieval Valley Backdrop
-          const bg = getBattleBg();
+          // 1. Dynamic Terrain-Matched Battle Backdrop (Varies by Defender/Attacker Tile & Biome!)
+          const bgInfo = getBattleBgInfo(defender, attacker);
+          const bg = bgInfo.img;
           if (bg && bg.complete && bg.naturalWidth > 0) {
             const scale = Math.max(bw / bg.naturalWidth, bh / bg.naturalHeight);
             const dw = bg.naturalWidth * scale;
             const dh = bg.naturalHeight * scale;
+            if (bgInfo.filter) bCtx.filter = bgInfo.filter;
             bCtx.drawImage(bg, (bw - dw) / 2, (bh - dh) / 2, dw, dh);
+            bCtx.filter = 'none';
+            if (bgInfo.tint) {
+              bCtx.fillStyle = bgInfo.tint;
+              bCtx.fillRect(0, 0, bw, bh);
+            }
             const ov = bCtx.createLinearGradient(0, 0, 0, bh);
             ov.addColorStop(0, 'rgba(8, 12, 26, 0.16)');
             ov.addColorStop(1, 'rgba(6, 10, 20, 0.36)');
@@ -11052,9 +11203,11 @@
           pfx.compositeTo(bCtx, bw, bh, 'back');
           ofx.drawLayer(bCtx, bw, bh, 'back', (safeLSGet('aetheria_vfx_mode') === 'smooth'));
 
-          // 3. Full-Body Animated Fighters!
+          // 3. Fire Emblem GBA Per-Fighter Terrain Battle Platforms + Full-Body Animated Fighters!
           const fighterH = bh * 0.48;
-          const groundY = bh * 0.88;
+          const groundY = bh * 0.86;
+          drawBattleTerrainPlatform(bCtx, bw * 0.2, groundY, bw, bh, leftUnit);
+          drawBattleTerrainPlatform(bCtx, bw * 0.8, groundY, bw, bh, rightUnit);
           drawFullFighter(leftUnit, anim.left, bw * 0.2, groundY, fighterH, false);
           drawFullFighter(rightUnit, anim.right, bw * 0.8, groundY, fighterH, true);
 
@@ -11767,11 +11920,14 @@
           const bh = battleCanvas.height;
           bCtx.clearRect(0, 0, bw, bh);
 
-          const bg = getBattleBg();
+          const bgInfo = getBattleBgInfo(target, healer);
+          const bg = bgInfo.img;
           if (bg && bg.complete && bg.naturalWidth > 0) {
             const sc = Math.max(bw / bg.naturalWidth, bh / bg.naturalHeight);
             const dw = bg.naturalWidth * sc, dh = bg.naturalHeight * sc;
+            if (bgInfo.filter) bCtx.filter = bgInfo.filter;
             bCtx.drawImage(bg, (bw - dw) / 2, (bh - dh) / 2, dw, dh);
+            bCtx.filter = 'none';
             bCtx.fillStyle = 'rgba(6, 22, 26, 0.28)';
             bCtx.fillRect(0, 0, bw, bh);
           }
@@ -11781,7 +11937,9 @@
           ofx.drawLayer(bCtx, bw, bh, 'back', (safeLSGet('aetheria_vfx_mode') === 'smooth'));
 
           const fH = bh * 0.48;
-          const gY = bh * 0.88;
+          const gY = bh * 0.86;
+          drawBattleTerrainPlatform(bCtx, bw * 0.22, gY, bw, bh, target);
+          drawBattleTerrainPlatform(bCtx, bw * 0.78, gY, bw, bh, healer);
           drawSpriteAt(target, 0, bw * 0.22, gY, fH, 'right', hAnim.targetAura, '#34d399', hAnim.targetDamaged, hAnim.targetFlash, hAnim.targetSx, hAnim.targetSy, 0);
           drawSpriteAt(healer, hAnim.healerFrame, bw * 0.78, gY, fH, 'left', hAnim.healerAura, '#fef08a', null, 0, hAnim.healerSx, hAnim.healerSy, hAnim.healerDy);
 

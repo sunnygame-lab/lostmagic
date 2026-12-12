@@ -7906,25 +7906,79 @@
         const isWater = (nx, ny) => inBounds(nx, ny) && (state.map[ny][nx] === 4 || state.map[ny][nx] === 5);
         const isTall = (nx, ny) => inBounds(nx, ny) && (state.map[ny][nx] === 1 || state.map[ny][nx] === 2 || state.map[ny][nx] === 3 || state.map[ny][nx] === 6);
 
-        // PASS 0: Full-Bleed Hand-Painted Langrisser-HD Painterly Battlefield Floor
-        const floorImg = IMG['map_' + theme.name];
-        const hasFloorArt = Boolean(floorImg && floorImg.complete && floorImg.naturalWidth > 0);
-        if (hasFloorArt) {
-          const sc = Math.max(w / floorImg.naturalWidth, h / floorImg.naturalHeight);
-          const fw = floorImg.naturalWidth * sc;
-          const fh = floorImg.naturalHeight * sc;
-          tcCtx.drawImage(floorImg, (w - fw) / 2, (h - fh) / 2, fw, fh);
-        } else {
-          for (let y = 0; y < ROWS; y++) {
-            for (let x = 0; x < COLS; x++) {
-              drawGrassBase(tcCtx, x * tw, y * th, tw, th, x, y, state.map[y][x] === 1 || state.map[y][x] === 3, theme);
+        // PASS 0: Beautified Fire Emblem GBA (FE7/FE8 HD) Crisp Turf & Auto-Tiled Roads
+        const isRoadAnchor = (nx, ny) => {
+          if (!inBounds(nx, ny)) return false;
+          const v = state.map[ny][nx];
+          if (v === 2 || v === 5 || v === 7) return true;
+          if (state.activeRescues && state.activeRescues.some((rn) => rn.x === nx && rn.y === ny)) return true;
+          return false;
+        };
+        const isCastleFloor = theme.name === 'castle';
+        for (let y = 0; y < ROWS; y++) {
+          for (let x = 0; x < COLS; x++) {
+            const px = x * tw, py = y * th;
+            const tv = state.map[y][x];
+            if (isCastleFloor) {
+              // Crisp FE GBA interior castle flagstone tiles
+              const warm = (x + y) % 2 === 0;
+              tcCtx.fillStyle = warm ? '#9b9384' : '#8e8677';
+              tcCtx.fillRect(px, py, tw + 0.5, th + 0.5);
+              tcCtx.strokeStyle = 'rgba(42, 36, 30, 0.28)';
+              tcCtx.lineWidth = 1;
+              tcCtx.strokeRect(px + 1, py + 1, tw - 2, th - 2);
+              tcCtx.fillStyle = 'rgba(255, 248, 232, 0.14)';
+              tcCtx.fillRect(px + 2, py + 2, tw - 4, 2);
+            } else {
+              drawGrassBase(tcCtx, px, py, tw, th, x, y, tv === 1 || tv === 3, theme);
             }
           }
         }
 
-        // PASS 1A: Unified Seamless Painterly Lake & Organic Feathered Shoreline (Zero Interior Tile Seams!)
-        const wSpr = IMG.tile_water;
-        const hasWaterSpr = Boolean(wSpr && wSpr.complete && wSpr.naturalWidth > 0);
+        // PASS 0B: Auto-Tiled FE GBA Warm Sandy-Ochre Dirt Road Connectors around Forts, Bridges, Villages & Thrones
+        if (!isCastleFloor) {
+          const roadSet = new Set();
+          for (let y = 0; y < ROWS; y++) {
+            for (let x = 0; x < COLS; x++) {
+              if (state.map[y][x] !== 0) continue;
+              const adjAnchor = isRoadAnchor(x - 1, y) || isRoadAnchor(x + 1, y) || isRoadAnchor(x, y - 1) || isRoadAnchor(x, y + 1);
+              if (adjAnchor) roadSet.add(`${x},${y}`);
+            }
+          }
+          const hasRoad = (nx, ny) => roadSet.has(`${nx},${ny}`) || isRoadAnchor(nx, ny);
+          tcCtx.save();
+          for (const k of roadSet) {
+            const [x, y] = k.split(',').map(Number);
+            const px = x * tw, py = y * th;
+            const cx = px + tw * 0.5, cy = py + th * 0.5;
+            const rN = hasRoad(x, y - 1), rS = hasRoad(x, y + 1), rW = hasRoad(x - 1, y), rE = hasRoad(x + 1, y);
+            const roadCol = theme.name === 'twilight' ? '#7b7360' : theme.name === 'volcano' ? '#6b5548' : theme.name === 'abyss' ? '#5c4f7a' : '#d2b47c';
+            const rimCol = theme.name === 'twilight' ? 'rgba(46, 44, 38, 0.42)' : 'rgba(112, 82, 42, 0.36)';
+            const rw = tw * 0.46;
+            tcCtx.lineCap = 'round';
+            tcCtx.lineJoin = 'round';
+            // Outer earthy border
+            tcCtx.strokeStyle = rimCol;
+            tcCtx.lineWidth = rw + 5;
+            tcCtx.beginPath();
+            tcCtx.moveTo(cx, cy); tcCtx.lineTo(cx + 0.1, cy);
+            if (rN) { tcCtx.moveTo(cx, cy); tcCtx.lineTo(cx, py); }
+            if (rS) { tcCtx.moveTo(cx, cy); tcCtx.lineTo(cx, py + th); }
+            if (rW) { tcCtx.moveTo(cx, cy); tcCtx.lineTo(px, cy); }
+            if (rE) { tcCtx.moveTo(cx, cy); tcCtx.lineTo(px + tw, cy); }
+            tcCtx.stroke();
+            // Inner warm sandy road fill
+            tcCtx.strokeStyle = roadCol;
+            tcCtx.lineWidth = rw;
+            tcCtx.stroke();
+            // Subtle worn lighter center & tiny pebbles
+            tcCtx.fillStyle = 'rgba(248, 232, 192, 0.26)';
+            tcCtx.beginPath(); tcCtx.ellipse(cx, cy, rw * 0.32, rw * 0.24, 0, 0, Math.PI * 2); tcCtx.fill();
+          }
+          tcCtx.restore();
+        }
+
+        // PASS 1A: Beautified FE GBA Crystal-Blue Water, Undercut Earthy Cliff Banks & Shoreline Foam
         const waterCells = [];
         for (let y = 0; y < ROWS; y++) {
           for (let x = 0; x < COLS; x++) {
@@ -7938,7 +7992,7 @@
             for (const [x, y] of waterCells) {
               const px = x * tw, py = y * th;
               const wN = isWater(x, y - 1), wS = isWater(x, y + 1), wW = isWater(x - 1, y), wE = isWater(x + 1, y);
-              const baseR = tw * 0.42 + extraR;
+              const baseR = tw * 0.36 + extraR;
               const rTL = (!wN && !wW) ? baseR : 0;
               const rTR = (!wN && !wE) ? baseR : 0;
               const rBR = (!wS && !wE) ? baseR : 0;
@@ -7951,114 +8005,93 @@
             }
           };
 
-          // Layer 1: Soft feathered outer damp-earth / mossy bank blending organically into the meadow floor
+          // Layer 1: Crisp FE GBA outer bank shadow / dark grass rim
           tcCtx.save();
-          tcCtx.shadowColor = theme.name === 'twilight' ? 'rgba(20, 32, 46, 0.72)' : 'rgba(68, 56, 30, 0.68)';
-          tcCtx.shadowBlur = Math.max(8, tw * 0.22);
-          tcCtx.fillStyle = theme.name === 'autumn' ? 'rgba(128, 98, 56, 0.62)'
-            : theme.name === 'twilight' ? 'rgba(46, 60, 74, 0.62)'
-            : 'rgba(114, 102, 62, 0.62)';
-          buildWaterPath(tcCtx, -2.5, 4);
+          tcCtx.fillStyle = theme.name === 'volcano' ? '#2c1e1a' : theme.name === 'abyss' ? '#1e1638' : '#3d5e26';
+          buildWaterPath(tcCtx, -2.5, 3);
           tcCtx.fill();
           tcCtx.restore();
 
-          // Layer 2: Inner wet-earth rim right at the water edge
-          tcCtx.save();
-          tcCtx.fillStyle = theme.name === 'twilight' ? 'rgba(28, 42, 54, 0.78)' : 'rgba(84, 72, 42, 0.78)';
-          buildWaterPath(tcCtx, 0.5, 1.5);
-          tcCtx.fill();
-          tcCtx.restore();
-
-          // Layer 3: Unified offscreen water composite (continuous seamless texture, zero per-tile grid seams!)
+          // Layer 2: Unified FE GBA Crystal Water Composite
           const wCan = document.createElement('canvas');
           wCan.width = w;
           wCan.height = h;
           const wCtx = wCan.getContext('2d');
-
-          // Mask shape
           wCtx.fillStyle = '#ffffff';
-          buildWaterPath(wCtx, 2.5, 0);
+          buildWaterPath(wCtx, 1.5, 0);
           wCtx.fill();
 
-          // Fill continuous seamless lake water strictly inside unified mask
           wCtx.globalCompositeOperation = 'source-in';
-          if (hasWaterSpr) {
-            const wPat = wCtx.createPattern(wSpr, 'repeat');
-            if (wPat && wPat.setTransform) {
-              const sc = (tw * 2.6) / Math.max(128, wSpr.naturalWidth);
-              wPat.setTransform(new DOMMatrix().scale(sc, sc));
-            }
-            wCtx.fillStyle = wPat;
-            wCtx.fillRect(0, 0, w, h);
-          } else {
-            const [wTop, wMid, wBot] = theme.water;
-            const wg = wCtx.createLinearGradient(0, 0, 0, h);
-            wg.addColorStop(0, wTop); wg.addColorStop(0.5, wMid); wg.addColorStop(1, wBot);
-            wCtx.fillStyle = wg;
-            wCtx.fillRect(0, 0, w, h);
-          }
-
-          // Harmonize water color temperature with the battlefield floor (warm olive-teal lake instead of harsh ocean cyan!)
-          wCtx.globalCompositeOperation = 'source-atop';
-          if (theme.name === 'autumn') {
-            wCtx.fillStyle = 'rgba(72, 82, 56, 0.36)';
-          } else if (theme.name === 'twilight') {
-            wCtx.fillStyle = 'rgba(18, 34, 64, 0.44)';
-          } else if (theme.name === 'highland') {
-            wCtx.fillStyle = 'rgba(42, 68, 76, 0.32)';
-          } else {
-            // Meadow: gentle warm olive-emerald lake glaze to marry with golden-olive grass!
-            wCtx.fillStyle = 'rgba(46, 86, 62, 0.34)';
-          }
+          const waterPal = theme.name === 'volcano'
+            ? ['#f97316', '#dc2626', '#7f1d1d', '#fde047', '#991b1b']
+            : theme.name === 'abyss'
+            ? ['#6d28d9', '#4c1d95', '#1e1b4b', '#c4b5fd', '#2e1065']
+            : theme.name === 'twilight'
+            ? ['#1e649c', '#164b7a', '#0f3358', '#7dd3fc', '#0c2644']
+            : ['#328bd4', '#2270b8', '#195492', '#bae6fd', '#15447a'];
+          const wg = wCtx.createLinearGradient(0, 0, 0, h);
+          wg.addColorStop(0, waterPal[0]);
+          wg.addColorStop(0.5, waterPal[1]);
+          wg.addColorStop(1, waterPal[2]);
+          wCtx.fillStyle = wg;
           wCtx.fillRect(0, 0, w, h);
 
-          // Subtle depth darkening & shoreline shallow-water glow ONLY along true land-water edges
-          wCtx.lineCap = 'round';
+          // Authentic FE GBA stylized horizontal wave crests & deep water pockets
+          wCtx.globalCompositeOperation = 'source-atop';
           for (const [x, y] of waterCells) {
             const px = x * tw, py = y * th;
+            const h1 = tileHash(x, y, 13), h2 = tileHash(x, y, 29);
+            // Deeper water ripple band
+            wCtx.fillStyle = waterPal[4];
+            wCtx.globalAlpha = 0.34;
+            wCtx.beginPath();
+            wCtx.roundRect(px + tw * (0.08 + h1 * 0.25), py + th * (0.28 + h2 * 0.32), tw * 0.56, Math.max(3, th * 0.09), 3);
+            wCtx.fill();
+            // Bright FE GBA sunlit crescent wave highlights
+            wCtx.fillStyle = waterPal[3];
+            wCtx.globalAlpha = 0.45;
+            wCtx.beginPath();
+            wCtx.roundRect(px + tw * (0.14 + h2 * 0.32), py + th * (0.22 + h1 * 0.24), tw * 0.34, Math.max(2, th * 0.055), 2);
+            wCtx.fill();
+            wCtx.beginPath();
+            wCtx.roundRect(px + tw * (0.42 - h1 * 0.22), py + th * (0.62 + h2 * 0.16), tw * 0.28, Math.max(2, th * 0.05), 2);
+            wCtx.fill();
+            wCtx.globalAlpha = 1;
+
             const wN = isWater(x, y - 1), wS = isWater(x, y + 1), wW = isWater(x - 1, y), wE = isWater(x + 1, y);
-            // Soft shallow-water sandy-teal inner glow on exposed land edges only
-            const drawEdgeGlow = (x1, y1, x2, y2, gx1, gy1, gx2, gy2) => {
-              const eg = wCtx.createLinearGradient(gx1, gy1, gx2, gy2);
-              eg.addColorStop(0, 'rgba(186, 214, 174, 0.46)');
-              eg.addColorStop(0.45, 'rgba(130, 188, 176, 0.16)');
-              eg.addColorStop(1, 'rgba(0, 0, 0, 0)');
-              wCtx.fillStyle = eg;
-              wCtx.fillRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1) || tw * 0.24, Math.abs(y2 - y1) || th * 0.24);
-            };
-            const rim = Math.max(8, tw * 0.22);
-            if (!wN) drawEdgeGlow(px, py + 2, px + tw, py + 2 + rim, px, py + 2, px, py + 2 + rim);
-            if (!wS) drawEdgeGlow(px, py + th - 2 - rim, px + tw, py + th - 2, px, py + th - 2, px, py + th - 2 - rim);
-            if (!wW) drawEdgeGlow(px + 2, py, px + 2 + rim, py + th, px + 2, py, px + 2 + rim, py);
-            if (!wE) drawEdgeGlow(px + tw - 2 - rim, py, px + tw - 2, py + th, px + tw - 2, py, px + tw - 2 - rim, py);
+            // Iconic FE GBA earthy-brown undercut cliff bank on North edge (like FE7/FE8 & Langrisser!)
+            if (!wN && state.map[y][x] !== 5) {
+              const bankH = Math.max(7, Math.round(th * 0.22));
+              // Cliff face drop shadow onto water
+              wCtx.fillStyle = 'rgba(8, 22, 42, 0.46)';
+              wCtx.fillRect(px, py + bankH, tw, Math.max(4, th * 0.10));
+              // Earthy rocky bank wall
+              const bg = wCtx.createLinearGradient(0, py, 0, py + bankH);
+              bg.addColorStop(0, theme.name === 'twilight' ? '#4f493e' : '#85603c');
+              bg.addColorStop(0.55, theme.name === 'twilight' ? '#36322b' : '#5e4024');
+              bg.addColorStop(1, '#3b2614');
+              wCtx.fillStyle = bg;
+              wCtx.fillRect(px, py, tw, bankH);
+              // Vertical rocky strata notches
+              wCtx.fillStyle = 'rgba(28, 16, 8, 0.38)';
+              for (let r = 1; r <= 3; r++) {
+                wCtx.fillRect(px + tw * (r * 0.24) + (h1 - 0.5) * 4, py + 2, 2, bankH - 3);
+              }
+              // Bright overhanging grass lip at top of bank
+              wCtx.fillStyle = theme.name === 'autumn' ? '#9cb346' : theme.name === 'twilight' ? '#497a63' : '#7ac94c';
+              wCtx.fillRect(px, py, tw, Math.max(3, Math.round(bankH * 0.34)));
+              // Crisp white-cyan water foam lapping against cliff base
+              wCtx.fillStyle = 'rgba(224, 246, 255, 0.65)';
+              wCtx.fillRect(px + 2, py + bankH + 1, tw - 4, 2);
+            }
+            // Crisp shallow aqua-white foam on S / W / E shorelines
+            wCtx.fillStyle = 'rgba(214, 244, 255, 0.52)';
+            if (!wS && state.map[y][x] !== 5) wCtx.fillRect(px + 2, py + th - 4.5, tw - 4, 2.2);
+            if (!wW && state.map[y][x] !== 5) wCtx.fillRect(px + 2.5, py + 2, 2.2, th - 4);
+            if (!wE && state.map[y][x] !== 5) wCtx.fillRect(px + tw - 4.7, py + 2, 2.2, th - 4);
           }
 
           tcCtx.drawImage(wCan, 0, 0);
-
-          // Delicate shoreline reeds & pebbles along exposed banks for painterly integration
-          tcCtx.save();
-          for (const [x, y] of waterCells) {
-            const px = x * tw, py = y * th;
-            const wN = isWater(x, y - 1), wS = isWater(x, y + 1), wW = isWater(x - 1, y), wE = isWater(x + 1, y);
-            const h1 = tileHash(x, y, 7);
-            if (!wN && h1 > 0.35) {
-              tcCtx.fillStyle = 'rgba(72, 92, 44, 0.65)';
-              tcCtx.beginPath(); tcCtx.ellipse(px + tw * (0.25 + h1 * 0.5), py + 1.5, tw * 0.14, 3.2, 0, 0, Math.PI * 2); tcCtx.fill();
-            }
-            if (!wS && h1 < 0.65) {
-              tcCtx.fillStyle = 'rgba(64, 82, 38, 0.62)';
-              tcCtx.beginPath(); tcCtx.ellipse(px + tw * (0.2 + h1 * 0.6), py + th - 1.5, tw * 0.13, 3.0, 0, 0, Math.PI * 2); tcCtx.fill();
-            }
-            if (!wW && h1 > 0.4) {
-              tcCtx.fillStyle = 'rgba(78, 94, 48, 0.58)';
-              tcCtx.beginPath(); tcCtx.ellipse(px + 1.5, py + th * (0.25 + h1 * 0.45), 3.0, th * 0.13, 0, 0, Math.PI * 2); tcCtx.fill();
-            }
-            if (!wE && h1 < 0.6) {
-              tcCtx.fillStyle = 'rgba(78, 94, 48, 0.58)';
-              tcCtx.beginPath(); tcCtx.ellipse(px + tw - 1.5, py + th * (0.25 + h1 * 0.45), 3.0, th * 0.13, 0, 0, Math.PI * 2); tcCtx.fill();
-            }
-          }
-          tcCtx.restore();
         }
 
         // PASS 1B: Feathered Woodland Canopy Moss Beds & Mountain Scree Skirts (Organic Blending)
@@ -8350,154 +8383,287 @@
               }
               tcCtx.restore();
             } else if (t === 1) {
-              // Dense Overlapping Langrisser-HD Woodland Grove
-              if (fSpr && fSpr.complete && fSpr.naturalWidth > 0) {
-                const ratio = fSpr.naturalWidth / fSpr.naturalHeight;
-                const drawGrove = (gx, gy, scaleMul, flipX) => {
-                  tcCtx.save();
-                  const dh = th * 1.36 * scaleMul;
-                  const dw = dh * ratio;
-                  tcCtx.fillStyle = 'rgba(10, 26, 12, 0.34)';
-                  tcCtx.beginPath();
-                  tcCtx.ellipse(gx + tw * 0.08 * scaleMul, gy - th * 0.06, dw * 0.44, th * 0.16 * scaleMul, 0, 0, Math.PI * 2);
-                  tcCtx.fill();
-                  tcCtx.translate(gx, gy);
-                  if (flipX) tcCtx.scale(-1, 1);
-                  if (theme.name === 'twilight') tcCtx.filter = 'brightness(0.76) saturate(0.84) hue-rotate(16deg)';
-                  else if (theme.name === 'highland') tcCtx.filter = 'brightness(0.95) saturate(0.72) hue-rotate(-8deg)';
-                  tcCtx.drawImage(fSpr, -dw / 2, -dh, dw, dh);
-                  tcCtx.filter = 'none';
-                  tcCtx.restore();
-                };
-                const jx = (tileHash(x, y, 1) - 0.5) * tw * 0.14;
-                const jy = (tileHash(x, y, 2) - 0.5) * th * 0.10;
-                drawGrove(px + tw * 0.5 + jx, py + th * 0.94 + jy, 1.0, (x + y) % 2 === 1);
-                // Seamless canopy bridge when adjacent forest tiles touch!
-                if (isType(x + 1, y, 1)) {
-                  drawGrove(px + tw * 1.0, py + th * 0.88 + jy * 0.5, 0.84, (x * 3 + y) % 2 === 0);
-                }
-                if (isType(x, y + 1, 1) && (x + y) % 2 === 0) {
-                  drawGrove(px + tw * 0.5 + jx * 0.5, py + th * 1.36, 0.82, (x + y * 2) % 2 === 1);
-                }
-              } else {
-                drawTree(tcCtx, px + tw * 0.28, py + th * 0.34, tw * 0.24, theme);
-                drawTree(tcCtx, px + tw * 0.74, py + th * 0.38, tw * 0.23, theme);
-                drawTree(tcCtx, px + tw * 0.5, py + th * 0.62, tw * 0.27, theme);
+              // Beautified FE GBA (FE7/FE8) Lush Pillowy Multi-Canopy Forest Grove
+              const drawFETree = (cx, cy, rad) => {
+                const [t0, t1, t2, t3, t4] = theme.treeCols;
+                tcCtx.save();
+                // Grounded soft shadow
+                tcCtx.fillStyle = 'rgba(10, 26, 14, 0.40)';
+                tcCtx.beginPath();
+                tcCtx.ellipse(cx + rad * 0.12, cy + rad * 0.64, rad * 0.92, rad * 0.34, 0, 0, Math.PI * 2);
+                tcCtx.fill();
+                // Sturdy warm bark trunk
+                tcCtx.fillStyle = '#5e381c';
+                tcCtx.fillRect(cx - rad * 0.19, cy + rad * 0.12, rad * 0.38, rad * 0.52);
+                tcCtx.fillStyle = '#8a552e';
+                tcCtx.fillRect(cx - rad * 0.15, cy + rad * 0.12, rad * 0.16, rad * 0.48);
+                // Crisp dark-outline outer canopy silhouette (iconic FE GBA readability!)
+                tcCtx.fillStyle = t0;
+                tcCtx.beginPath();
+                tcCtx.arc(cx, cy - rad * 0.04, rad * 0.92, 0, Math.PI * 2);
+                tcCtx.arc(cx - rad * 0.42, cy + rad * 0.10, rad * 0.58, 0, Math.PI * 2);
+                tcCtx.arc(cx + rad * 0.42, cy + rad * 0.12, rad * 0.54, 0, Math.PI * 2);
+                tcCtx.fill();
+                // Mid-shadow foliage puffs
+                tcCtx.fillStyle = t1;
+                tcCtx.beginPath();
+                tcCtx.arc(cx - rad * 0.34, cy + rad * 0.04, rad * 0.52, 0, Math.PI * 2);
+                tcCtx.arc(cx + rad * 0.32, cy + rad * 0.06, rad * 0.48, 0, Math.PI * 2);
+                tcCtx.arc(cx, cy - rad * 0.18, rad * 0.64, 0, Math.PI * 2);
+                tcCtx.fill();
+                // Sunlit emerald midtone domes
+                tcCtx.fillStyle = t2;
+                tcCtx.beginPath();
+                tcCtx.arc(cx - rad * 0.24, cy - rad * 0.18, rad * 0.48, 0, Math.PI * 2);
+                tcCtx.arc(cx + rad * 0.22, cy - rad * 0.10, rad * 0.40, 0, Math.PI * 2);
+                tcCtx.fill();
+                // Bright sunlit crown & leaf-cluster highlights
+                tcCtx.fillStyle = t3;
+                tcCtx.beginPath();
+                tcCtx.arc(cx - rad * 0.20, cy - rad * 0.34, rad * 0.34, 0, Math.PI * 2);
+                tcCtx.arc(cx + rad * 0.16, cy - rad * 0.22, rad * 0.22, 0, Math.PI * 2);
+                tcCtx.fill();
+                tcCtx.fillStyle = t4;
+                tcCtx.beginPath();
+                tcCtx.arc(cx - rad * 0.26, cy - rad * 0.44, rad * 0.15, 0, Math.PI * 2);
+                tcCtx.fill();
+                tcCtx.restore();
+              };
+              const jx = (tileHash(x, y, 1) - 0.5) * tw * 0.10;
+              const jy = (tileHash(x, y, 2) - 0.5) * th * 0.08;
+              drawFETree(px + tw * 0.28 + jx * 0.5, py + th * 0.34 + jy, tw * 0.27);
+              drawFETree(px + tw * 0.72 + jx * 0.5, py + th * 0.38 + jy, tw * 0.26);
+              drawFETree(px + tw * 0.50 + jx, py + th * 0.62 + jy, tw * 0.31);
+              if (isType(x + 1, y, 1)) {
+                drawFETree(px + tw * 0.98, py + th * 0.50 + jy * 0.5, tw * 0.25);
               }
             } else if (t === 3) {
-              // Sculpted Alpine Mountain Crag + Connected Ridge Peaks
-              if (mSpr && mSpr.complete && mSpr.naturalWidth > 0) {
-                const ratio = mSpr.naturalWidth / mSpr.naturalHeight;
-                const drawPeak = (mx, my, scaleMul, flipX) => {
-                  tcCtx.save();
-                  const dh = th * 1.36 * scaleMul;
-                  const dw = dh * ratio;
-                  tcCtx.fillStyle = 'rgba(12, 18, 28, 0.36)';
+              // Beautified FE GBA (FE7/FE8) Faceted Craggy Mountain Peaks & Connected Ridges
+              const drawFEPeak = (mx, my, mw, mh) => {
+                tcCtx.save();
+                const isSnow = theme.name === 'highland';
+                const isLava = theme.name === 'volcano';
+                const isAbyss = theme.name === 'abyss';
+                const litCol = isLava ? '#7a5244' : isAbyss ? '#6f5ca3' : isSnow ? '#9cb0c4' : theme.name === 'twilight' ? '#707e96' : '#c9aa7c';
+                const midCol = isLava ? '#54352c' : isAbyss ? '#4c3c75' : isSnow ? '#6d8299' : theme.name === 'twilight' ? '#4d586e' : '#9c7c52';
+                const shdCol = isLava ? '#301d18' : isAbyss ? '#2b204a' : isSnow ? '#415266' : theme.name === 'twilight' ? '#2c3445' : '#634c33';
+                const tipX = mx - mw * 0.04, tipY = my - mh;
+                // Ground shadow
+                tcCtx.fillStyle = 'rgba(12, 18, 24, 0.36)';
+                tcCtx.beginPath();
+                tcCtx.ellipse(mx + mw * 0.06, my - mh * 0.04, mw * 0.52, mh * 0.16, 0, 0, Math.PI * 2);
+                tcCtx.fill();
+                // Full mountain silhouette outline
+                tcCtx.beginPath();
+                tcCtx.moveTo(mx - mw * 0.50, my);
+                tcCtx.lineTo(mx - mw * 0.28, my - mh * 0.56);
+                tcCtx.lineTo(tipX, tipY);
+                tcCtx.lineTo(mx + mw * 0.26, my - mh * 0.52);
+                tcCtx.lineTo(mx + mw * 0.50, my);
+                tcCtx.closePath();
+                tcCtx.fillStyle = midCol;
+                tcCtx.fill();
+                // Sunlit left ridge facet (classic FE GBA 2-tone rocky shading)
+                tcCtx.beginPath();
+                tcCtx.moveTo(mx - mw * 0.50, my);
+                tcCtx.lineTo(mx - mw * 0.28, my - mh * 0.56);
+                tcCtx.lineTo(tipX, tipY);
+                tcCtx.lineTo(mx + mw * 0.04, my - mh * 0.42);
+                tcCtx.lineTo(mx - mw * 0.08, my);
+                tcCtx.closePath();
+                tcCtx.fillStyle = litCol;
+                tcCtx.fill();
+                // Deep shadowed right slope facet
+                tcCtx.beginPath();
+                tcCtx.moveTo(tipX, tipY);
+                tcCtx.lineTo(mx + mw * 0.04, my - mh * 0.42);
+                tcCtx.lineTo(mx - mw * 0.08, my);
+                tcCtx.lineTo(mx + mw * 0.50, my);
+                tcCtx.lineTo(mx + mw * 0.26, my - mh * 0.52);
+                tcCtx.closePath();
+                tcCtx.fillStyle = shdCol;
+                tcCtx.fill();
+                // Snow cap (Highland) or warm sunlit ridge highlight
+                if (isSnow) {
                   tcCtx.beginPath();
-                  tcCtx.ellipse(mx + tw * 0.08 * scaleMul, my - th * 0.06, dw * 0.46, th * 0.17 * scaleMul, 0, 0, Math.PI * 2);
+                  tcCtx.moveTo(tipX, tipY);
+                  tcCtx.lineTo(mx - mw * 0.18, my - mh * 0.64);
+                  tcCtx.lineTo(mx - mw * 0.04, my - mh * 0.58);
+                  tcCtx.lineTo(mx + mw * 0.14, my - mh * 0.66);
+                  tcCtx.closePath();
+                  tcCtx.fillStyle = '#f8fafc';
                   tcCtx.fill();
-                  tcCtx.translate(mx, my);
-                  if (flipX) tcCtx.scale(-1, 1);
-                  if (theme.name === 'autumn') tcCtx.filter = 'sepia(0.16) saturate(1.08)';
-                  else if (theme.name === 'twilight') tcCtx.filter = 'brightness(0.76) hue-rotate(12deg)';
-                  tcCtx.drawImage(mSpr, -dw / 2, -dh, dw, dh);
-                  tcCtx.filter = 'none';
-                  tcCtx.restore();
-                };
-                drawPeak(px + tw * 0.5, py + th * 0.96, 1.0, (x * 3 + y) % 2 === 1);
-                if (isType(x + 1, y, 3)) {
-                  drawPeak(px + tw * 1.0, py + th * 0.90, 0.86, (x + y) % 2 === 0);
+                } else if (isLava) {
+                  tcCtx.strokeStyle = 'rgba(251, 146, 60, 0.75)';
+                  tcCtx.lineWidth = 1.6;
+                  tcCtx.beginPath();
+                  tcCtx.moveTo(tipX, tipY + 3);
+                  tcCtx.lineTo(mx + mw * 0.06, my - mh * 0.48);
+                  tcCtx.lineTo(mx - mw * 0.02, my - mh * 0.22);
+                  tcCtx.stroke();
                 }
+                // Crisp dark-brown rock contour outline
+                tcCtx.strokeStyle = 'rgba(34, 24, 16, 0.72)';
+                tcCtx.lineWidth = 1.5;
+                tcCtx.beginPath();
+                tcCtx.moveTo(mx - mw * 0.50, my);
+                tcCtx.lineTo(mx - mw * 0.28, my - mh * 0.56);
+                tcCtx.lineTo(tipX, tipY);
+                tcCtx.lineTo(mx + mw * 0.26, my - mh * 0.52);
+                tcCtx.lineTo(mx + mw * 0.50, my);
+                tcCtx.stroke();
+                // Stepped strata lines
+                tcCtx.strokeStyle = 'rgba(255, 244, 220, 0.24)';
+                tcCtx.lineWidth = 1.1;
+                tcCtx.beginPath();
+                tcCtx.moveTo(mx - mw * 0.24, my - mh * 0.52);
+                tcCtx.lineTo(mx - mw * 0.05, my - mh * 0.34);
+                tcCtx.stroke();
+                tcCtx.restore();
+              };
+              const jx = (tileHash(x, y, 5) - 0.5) * tw * 0.08;
+              drawFEPeak(px + tw * 0.34 + jx, py + th * 0.86, tw * 0.72, th * 0.76);
+              drawFEPeak(px + tw * 0.62 + jx, py + th * 0.94, tw * 0.88, th * 0.96);
+              if (isType(x + 1, y, 3)) {
+                drawFEPeak(px + tw * 1.0, py + th * 0.88, tw * 0.76, th * 0.82);
               }
             } else if (t === 2) {
-              // Miniature Medieval Stone Fortress Keep
-              if (kSpr && kSpr.complete && kSpr.naturalWidth > 0) {
-                tcCtx.save();
-                tcCtx.fillStyle = 'rgba(8, 14, 26, 0.40)';
-                tcCtx.beginPath();
-                tcCtx.ellipse(px + tw * 0.54, py + th * 0.86, tw * 0.46, th * 0.18, 0, 0, Math.PI * 2);
-                tcCtx.fill();
-                const ratio = kSpr.naturalWidth / kSpr.naturalHeight;
-                const dh = th * 1.24;
-                const dw = dh * ratio;
-                tcCtx.translate(px + tw * 0.5, py + th * 0.94);
-                if (theme.name === 'twilight') tcCtx.filter = 'brightness(0.82) saturate(0.9)';
-                tcCtx.drawImage(kSpr, -dw / 2, -dh, dw, dh);
-                tcCtx.filter = 'none';
-                tcCtx.restore();
-                tcCtx.strokeStyle = '#fbbf24'; tcCtx.lineWidth = 1.8;
-                tcCtx.beginPath(); tcCtx.moveTo(px + tw * 0.5, py + th * 0.08); tcCtx.lineTo(px + tw * 0.5, py - th * 0.06); tcCtx.stroke();
+              // Iconic Fire Emblem GBA Square Cream-Stone Fortress Keep (+2 DEF / +20% AVO / Heal!)
+              tcCtx.save();
+              const fx = px + tw * 0.10, fy = py + th * 0.14;
+              const fw = tw * 0.80, fh = th * 0.76;
+              // Grounded drop shadow
+              tcCtx.fillStyle = 'rgba(10, 18, 24, 0.44)';
+              tcCtx.beginPath();
+              tcCtx.roundRect(fx + 3, fy + fh * 0.18 + 3, fw, fh * 0.84, 4);
+              tcCtx.fill();
+              // Main sunlit stone fortress body (left lit, right shaded)
+              const wallG = tcCtx.createLinearGradient(fx, 0, fx + fw, 0);
+              wallG.addColorStop(0, '#dcd3bd');
+              wallG.addColorStop(0.55, '#c4b89e');
+              wallG.addColorStop(1, '#948870');
+              tcCtx.fillStyle = wallG;
+              tcCtx.fillRect(fx, fy + fh * 0.24, fw, fh * 0.76);
+              // Ashlar masonry courses
+              tcCtx.strokeStyle = 'rgba(66, 56, 44, 0.35)';
+              tcCtx.lineWidth = 1;
+              for (let r = 1; r <= 3; r++) {
+                const ry = fy + fh * (0.24 + r * 0.19);
+                tcCtx.beginPath(); tcCtx.moveTo(fx, ry); tcCtx.lineTo(fx + fw, ry); tcCtx.stroke();
               }
+              // Recessed dark interior roof court + raised stone battlements (4 merlons)
+              tcCtx.fillStyle = '#6f6554';
+              tcCtx.fillRect(fx, fy + fh * 0.08, fw, fh * 0.18);
+              const mW = fw * 0.22, mH = fh * 0.20;
+              const merlonXs = [fx - 1, fx + fw * 0.26, fx + fw * 0.52, fx + fw - mW + 1];
+              for (const mx of merlonXs) {
+                tcCtx.fillStyle = '#ede6d4';
+                tcCtx.fillRect(mx, fy, mW, mH);
+                tcCtx.strokeStyle = '#473e31';
+                tcCtx.lineWidth = 1.1;
+                tcCtx.strokeRect(mx, fy, mW, mH);
+              }
+              // Iconic dark arched fortress doorway
+              const dw = fw * 0.32, dh = fh * 0.42;
+              const dx = fx + (fw - dw) * 0.5, dy = fy + fh - dh;
+              tcCtx.fillStyle = '#1f1b18';
+              tcCtx.beginPath();
+              tcCtx.moveTo(dx, dy + dh);
+              tcCtx.lineTo(dx, dy + dh * 0.38);
+              tcCtx.arc(dx + dw * 0.5, dy + dh * 0.38, dw * 0.5, Math.PI, 0, false);
+              tcCtx.lineTo(dx + dw, dy + dh);
+              tcCtx.closePath();
+              tcCtx.fill();
+              tcCtx.strokeStyle = '#7c705c';
+              tcCtx.lineWidth = 1.6;
+              tcCtx.stroke();
+              // Crisp outer architectural outline
+              tcCtx.strokeStyle = '#3b3328';
+              tcCtx.lineWidth = 1.4;
+              tcCtx.strokeRect(fx, fy + fh * 0.24, fw, fh * 0.76);
+              // Crimson-and-gold pennant flag atop fort
+              const pxFlag = px + tw * 0.5, pyFlag = fy - th * 0.08;
+              tcCtx.strokeStyle = '#fde68a';
+              tcCtx.lineWidth = 1.8;
+              tcCtx.beginPath(); tcCtx.moveTo(pxFlag, fy + 2); tcCtx.lineTo(pxFlag, pyFlag); tcCtx.stroke();
+              tcCtx.fillStyle = '#dc2626';
+              tcCtx.beginPath();
+              tcCtx.moveTo(pxFlag + 1, pyFlag);
+              tcCtx.lineTo(pxFlag + tw * 0.20, pyFlag + th * 0.06);
+              tcCtx.lineTo(pxFlag + 1, pyFlag + th * 0.13);
+              tcCtx.closePath();
+              tcCtx.fill();
+              tcCtx.restore();
             } else if (t === 6) {
-              // Langrisser-HD Auto-Tiling Crenellated Medieval Castle Wall & 3D Vertical Masonry Face
-              const wlSpr = IMG.tile_wall;
-              const hasWallSpr = Boolean(wlSpr && wlSpr.complete && wlSpr.naturalWidth > 0);
+              // Beautified FE GBA Auto-Tiling Crenellated Castle Stone Wall & 3D Masonry Face
               const wN = isType(x, y - 1, 6), wS = isType(x, y + 1, 6), wW = isType(x - 1, y, 6), wE = isType(x + 1, y, 6);
-              const faceH = wS ? 0 : Math.round(th * 0.36);
+              const faceH = wS ? 0 : Math.round(th * 0.38);
               const topH = th - faceH;
 
               tcCtx.save();
-              // Ground cast drop shadows onto adjacent non-wall terrain
+              // Ground drop shadows onto south/east floor tiles
               if (!wS) {
                 const sg = tcCtx.createLinearGradient(px, py + th, px, py + th + th * 0.28);
-                sg.addColorStop(0, 'rgba(6, 10, 18, 0.50)');
-                sg.addColorStop(1, 'rgba(6, 10, 18, 0)');
+                sg.addColorStop(0, 'rgba(8, 12, 20, 0.52)');
+                sg.addColorStop(1, 'rgba(8, 12, 20, 0)');
                 tcCtx.fillStyle = sg;
                 tcCtx.fillRect(px, py + th, tw + (wE ? 0 : tw * 0.14), th * 0.28);
               }
               if (!wE) {
                 const sgE = tcCtx.createLinearGradient(px + tw, py, px + tw + tw * 0.16, py);
-                sgE.addColorStop(0, 'rgba(6, 10, 18, 0.36)');
-                sgE.addColorStop(1, 'rgba(6, 10, 18, 0)');
+                sgE.addColorStop(0, 'rgba(8, 12, 20, 0.36)');
+                sgE.addColorStop(1, 'rgba(8, 12, 20, 0)');
                 tcCtx.fillStyle = sgE;
                 tcCtx.fillRect(px + tw, py, tw * 0.16, th);
               }
 
-              // 1) Sunlit Ashlar Stone Rampart Walkway Top (seamless pattern across connected walls)
-              tcCtx.save();
-              if (theme.name === 'twilight') tcCtx.filter = 'brightness(0.78) saturate(0.88)';
-              else if (theme.name === 'volcano' || theme.name === 'abyss') tcCtx.filter = 'brightness(0.68) contrast(1.12)';
-              if (hasWallSpr) {
-                const pat = tcCtx.createPattern(wlSpr, 'repeat');
-                tcCtx.fillStyle = pat;
-                tcCtx.fillRect(px, py, tw + 0.5, topH + 0.5);
-              } else {
-                tcCtx.fillStyle = '#9ca3af';
-                tcCtx.fillRect(px, py, tw + 0.5, topH + 0.5);
-              }
-              // Subtle sunlit top-left wash on rampart walkway
-              tcCtx.fillStyle = 'rgba(255, 250, 236, 0.10)';
-              tcCtx.fillRect(px, py, tw, topH);
-              tcCtx.restore();
+              // 1) Crisp FE GBA Sunlit Ashlar Stone Rampart Top
+              const topCol = theme.name === 'twilight' ? '#7a8396' : (theme.name === 'volcano' || theme.name === 'abyss') ? '#5d5a69' : '#b2b6be';
+              tcCtx.fillStyle = topCol;
+              tcCtx.fillRect(px, py, tw + 0.5, topH + 0.5);
+              // Subtle ashlar stone flagstone lines on top walkway
+              tcCtx.strokeStyle = 'rgba(40, 48, 62, 0.28)';
+              tcCtx.lineWidth = 1;
+              tcCtx.beginPath();
+              tcCtx.moveTo(px, py + topH * 0.5); tcCtx.lineTo(px + tw, py + topH * 0.5);
+              tcCtx.moveTo(px + tw * 0.5, py); tcCtx.lineTo(px + tw * 0.5, py + topH * 0.5);
+              tcCtx.moveTo(px + tw * 0.25, py + topH * 0.5); tcCtx.lineTo(px + tw * 0.25, py + topH);
+              tcCtx.moveTo(px + tw * 0.75, py + topH * 0.5); tcCtx.lineTo(px + tw * 0.75, py + topH);
+              tcCtx.stroke();
 
-              // 2) Shaded 3D Vertical Front Fortress Masonry Face on exposed Southern edges
+              // 2) Shaded 3D Southern Ashlar Brick Facade
               if (!wS) {
                 const fy = py + topH;
-                tcCtx.save();
-                if (hasWallSpr) {
-                  tcCtx.filter = 'brightness(0.54) contrast(1.15)';
-                  const patF = tcCtx.createPattern(wlSpr, 'repeat');
-                  tcCtx.fillStyle = patF;
-                  tcCtx.fillRect(px, fy, tw + 0.5, faceH);
-                  tcCtx.filter = 'none';
-                } else {
-                  tcCtx.fillStyle = '#475569';
-                  tcCtx.fillRect(px, fy, tw + 0.5, faceH);
-                }
                 const fg = tcCtx.createLinearGradient(px, fy, px, py + th);
-                fg.addColorStop(0, 'rgba(15, 23, 42, 0.42)');
-                fg.addColorStop(0.55, 'rgba(15, 23, 42, 0.18)');
-                fg.addColorStop(1, 'rgba(6, 10, 18, 0.56)');
+                fg.addColorStop(0, theme.name === 'twilight' ? '#4d5568' : '#737a88');
+                fg.addColorStop(1, theme.name === 'twilight' ? '#2c3240' : '#4a5160');
                 tcCtx.fillStyle = fg;
                 tcCtx.fillRect(px, fy, tw + 0.5, faceH);
-                // Crisp bottom base foundation shadow line & stone cornice lip
-                tcCtx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-                tcCtx.fillRect(px, py + th - 2, tw + 0.5, 2);
-                tcCtx.fillStyle = 'rgba(241, 245, 249, 0.34)';
+                // Crisp staggered brick courses
+                tcCtx.strokeStyle = 'rgba(18, 24, 36, 0.45)';
+                tcCtx.lineWidth = 1;
+                const bRows = 3;
+                for (let r = 1; r < bRows; r++) {
+                  const bry = fy + (faceH * r) / bRows;
+                  tcCtx.beginPath(); tcCtx.moveTo(px, bry); tcCtx.lineTo(px + tw, bry); tcCtx.stroke();
+                }
+                for (let r = 0; r < bRows; r++) {
+                  const bry = fy + (faceH * r) / bRows;
+                  const bh = faceH / bRows;
+                  const off = (r % 2 === 0) ? 0.5 : 0.25;
+                  tcCtx.beginPath();
+                  tcCtx.moveTo(px + tw * off, bry); tcCtx.lineTo(px + tw * off, bry + bh);
+                  if (off === 0.25) { tcCtx.moveTo(px + tw * 0.75, bry); tcCtx.lineTo(px + tw * 0.75, bry + bh); }
+                  tcCtx.stroke();
+                }
+                // Cornice highlight & dark foundation line
+                tcCtx.fillStyle = 'rgba(241, 245, 249, 0.36)';
                 tcCtx.fillRect(px, fy, tw + 0.5, 1.5);
-                // Warm fortress wall sconce glow on select south wall segments
+                tcCtx.fillStyle = 'rgba(15, 23, 42, 0.76)';
+                tcCtx.fillRect(px, py + th - 2, tw + 0.5, 2);
+                // Warm fortress wall sconce glow on select segments
                 if ((x * 3 + y * 5) % 7 === 0) {
-                  const tx = px + tw * 0.5, ty = fy + faceH * 0.46;
+                  const tx = px + tw * 0.5, ty = fy + faceH * 0.48;
                   const tg = tcCtx.createRadialGradient(tx, ty, 1, tx, ty, tw * 0.28);
                   tg.addColorStop(0, 'rgba(255, 243, 176, 0.92)');
                   tg.addColorStop(0.45, 'rgba(245, 158, 11, 0.42)');
@@ -8505,68 +8671,81 @@
                   tcCtx.fillStyle = tg;
                   tcCtx.beginPath(); tcCtx.arc(tx, ty, tw * 0.28, 0, Math.PI * 2); tcCtx.fill();
                 }
-                tcCtx.restore();
               }
 
-              // 3) Crisp Sunlit Crenellated Battlement Merlons (城垛) along every exposed outer edge!
+              // 3) Sunlit Crenellated Battlement Merlons (城垛) along outer edges
               const mThick = Math.max(4, Math.round(tw * 0.13));
               const drawMerlon = (mx, my, mw, mh) => {
-                // Dark contact shadow beneath/beside merlon
-                tcCtx.fillStyle = 'rgba(15, 23, 42, 0.58)';
+                tcCtx.fillStyle = 'rgba(15, 23, 42, 0.54)';
                 tcCtx.fillRect(mx + 1, my + 1.5, mw, mh);
-                // Bright sunlit cream-grey stone cap
-                tcCtx.fillStyle = '#e5e2d8';
+                tcCtx.fillStyle = '#e5e3da';
                 tcCtx.fillRect(mx, my, mw, mh);
-                // Crisp dark architectural outline
                 tcCtx.strokeStyle = 'rgba(30, 41, 59, 0.75)';
                 tcCtx.lineWidth = 0.9;
                 tcCtx.strokeRect(mx + 0.4, my + 0.4, mw - 0.8, mh - 0.8);
               };
               const step = tw / 3;
               if (!wS) {
-                // Parapet rim along south edge above the 3D wall face
-                tcCtx.fillStyle = 'rgba(51, 65, 85, 0.55)';
+                tcCtx.fillStyle = 'rgba(51, 65, 85, 0.52)';
                 tcCtx.fillRect(px, py + topH - mThick, tw, mThick);
-                for (let k = 0; k < 3; k++) {
-                  drawMerlon(px + k * step + 2, py + topH - mThick - 1, step - 4, mThick);
-                }
+                for (let k = 0; k < 3; k++) drawMerlon(px + k * step + 2, py + topH - mThick - 1, step - 4, mThick);
               }
               if (!wN) {
-                tcCtx.fillStyle = 'rgba(51, 65, 85, 0.45)';
+                tcCtx.fillStyle = 'rgba(51, 65, 85, 0.42)';
                 tcCtx.fillRect(px, py, tw, mThick);
-                for (let k = 0; k < 3; k++) {
-                  drawMerlon(px + k * step + 2, py + 0.5, step - 4, mThick - 1);
-                }
+                for (let k = 0; k < 3; k++) drawMerlon(px + k * step + 2, py + 0.5, step - 4, mThick - 1);
               }
               if (!wW) {
                 const vStep = topH / 2;
-                tcCtx.fillStyle = 'rgba(51, 65, 85, 0.45)';
+                tcCtx.fillStyle = 'rgba(51, 65, 85, 0.42)';
                 tcCtx.fillRect(px, py, mThick, topH);
-                for (let k = 0; k < 2; k++) {
-                  drawMerlon(px + 0.5, py + k * vStep + 2, mThick - 1, Math.max(4, vStep - 4));
-                }
+                for (let k = 0; k < 2; k++) drawMerlon(px + 0.5, py + k * vStep + 2, mThick - 1, Math.max(4, vStep - 4));
               }
               if (!wE) {
                 const vStep = topH / 2;
-                tcCtx.fillStyle = 'rgba(51, 65, 85, 0.48)';
+                tcCtx.fillStyle = 'rgba(51, 65, 85, 0.46)';
                 tcCtx.fillRect(px + tw - mThick, py, mThick, topH);
-                for (let k = 0; k < 2; k++) {
-                  drawMerlon(px + tw - mThick + 0.5, py + k * vStep + 2, mThick - 1, Math.max(4, vStep - 4));
-                }
+                for (let k = 0; k < 2; k++) drawMerlon(px + tw - mThick + 0.5, py + k * vStep + 2, mThick - 1, Math.max(4, vStep - 4));
               }
               tcCtx.restore();
             } else if (t === 7) {
-              const thSpr = IMG.tile_throne;
-              if (thSpr && thSpr.complete && thSpr.naturalWidth > 0) {
-                tcCtx.drawImage(thSpr, px, py, tw, th);
-              }
+              // Iconic Fire Emblem GBA Grand Royal Throne Dais (Crimson Carpet + Marble Steps + Gilded Throne)
+              tcCtx.save();
+              // Marble dais base
+              tcCtx.fillStyle = '#cbd5e1';
+              tcCtx.fillRect(px + tw * 0.08, py + th * 0.10, tw * 0.84, th * 0.84);
+              tcCtx.strokeStyle = '#475569';
+              tcCtx.lineWidth = 1.4;
+              tcCtx.strokeRect(px + tw * 0.08, py + th * 0.10, tw * 0.84, th * 0.84);
+              // Crimson velvet carpet runner with gold border
+              tcCtx.fillStyle = '#b91c1c';
+              tcCtx.fillRect(px + tw * 0.24, py + th * 0.14, tw * 0.52, th * 0.82);
+              tcCtx.strokeStyle = '#fbbf24';
+              tcCtx.lineWidth = 1.5;
+              tcCtx.strokeRect(px + tw * 0.27, py + th * 0.16, tw * 0.46, th * 0.78);
+              // Ornate golden throne back & seat
+              tcCtx.fillStyle = '#f59e0b';
+              tcCtx.beginPath();
+              tcCtx.roundRect(px + tw * 0.26, py + th * 0.16, tw * 0.48, th * 0.44, 5);
+              tcCtx.fill();
+              tcCtx.strokeStyle = '#78350f';
+              tcCtx.lineWidth = 1.4;
+              tcCtx.stroke();
+              // Red velvet seat cushion & sapphire crown gem
+              tcCtx.fillStyle = '#dc2626';
+              tcCtx.fillRect(px + tw * 0.34, py + th * 0.34, tw * 0.32, th * 0.22);
+              tcCtx.fillStyle = '#38bdf8';
+              tcCtx.beginPath(); tcCtx.arc(px + tw * 0.50, py + th * 0.24, tw * 0.07, 0, Math.PI * 2); tcCtx.fill();
+              tcCtx.restore();
             }
           }
         }
 
-        // PASS 2: Ultra-Subtle Langrisser-HD Hairline Grid (Lets Painterly Terrain Shine!)
-        tcCtx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
-        tcCtx.lineWidth = 0.8;
+        // PASS 2: Crisp Fire Emblem GBA Tactical Micro-Grid (Effortless Tile Readability!)
+        tcCtx.strokeStyle = theme.name === 'twilight' || theme.name === 'abyss'
+          ? 'rgba(186, 230, 253, 0.10)'
+          : 'rgba(14, 34, 18, 0.16)';
+        tcCtx.lineWidth = 0.9;
         tcCtx.beginPath();
         for (let x = 1; x < COLS; x++) {
           const gx = Math.round(x * tw) + 0.5;
@@ -8879,47 +9058,85 @@
             }
           }
           if (state.activeRescues && state.activeRescues.length > 0) {
-            const vSpr = IMG.tile_village;
-            const hasVillageSpr = Boolean(vSpr && vSpr.complete && vSpr.naturalWidth > 0);
             for (const rn of state.activeRescues) {
               const vx = rn.x * tw, vy = rn.y * th;
               const isClosed = Boolean(rn.rescued);
               ctx.save();
-              // Soft ground shadow under cottage
-              ctx.fillStyle = 'rgba(8, 12, 16, 0.42)';
+              // Soft ground shadow under FE GBA village cottage
+              ctx.fillStyle = 'rgba(8, 14, 18, 0.42)';
               ctx.beginPath();
-              ctx.ellipse(vx + tw * 0.5, vy + th * 0.86, tw * 0.44, th * 0.14, 0, 0, Math.PI * 2);
+              ctx.ellipse(vx + tw * 0.52, vy + th * 0.86, tw * 0.44, th * 0.14, 0, 0, Math.PI * 2);
               ctx.fill();
 
-              if (hasVillageSpr) {
-                if (!isClosed) {
-                  // Subtle warm golden lantern welcome aura when unvisited
-                  const g = ctx.createRadialGradient(vx + tw * 0.5, vy + th * 0.66, 2, vx + tw * 0.5, vy + th * 0.66, tw * 0.56);
-                  g.addColorStop(0, `rgba(254, 240, 138, ${0.42 + pulse * 0.22})`);
-                  g.addColorStop(1, 'rgba(251, 191, 36, 0)');
-                  ctx.fillStyle = g;
-                  ctx.beginPath();
-                  ctx.ellipse(vx + tw * 0.5, vy + th * 0.68, tw * 0.56, th * 0.42, 0, 0, Math.PI * 2);
-                  ctx.fill();
-                } else {
-                  ctx.filter = 'brightness(0.72) saturate(0.52)';
-                }
-                const vh = th * 1.18;
-                const vw = vh * (vSpr.naturalWidth / vSpr.naturalHeight);
-                ctx.drawImage(vSpr, vx + (tw - vw) * 0.5, vy + th * 0.94 - vh, vw, vh);
-                ctx.filter = 'none';
-              } else {
-                // Fallback if sprite not loaded yet
-                ctx.fillStyle = isClosed ? '#9ca3af' : '#eadbc2';
-                ctx.fillRect(vx + tw * 0.18, vy + th * 0.42, tw * 0.64, th * 0.40);
-                ctx.fillStyle = isClosed ? '#7c4a32' : '#c2410c';
+              if (!isClosed) {
+                // Warm golden welcome glow around unvisited FE GBA village
+                const g = ctx.createRadialGradient(vx + tw * 0.5, vy + th * 0.68, 2, vx + tw * 0.5, vy + th * 0.68, tw * 0.58);
+                g.addColorStop(0, `rgba(254, 240, 138, ${0.44 + pulse * 0.22})`);
+                g.addColorStop(1, 'rgba(251, 191, 36, 0)');
+                ctx.fillStyle = g;
                 ctx.beginPath();
-                ctx.moveTo(vx + tw * 0.10, vy + th * 0.45);
-                ctx.lineTo(vx + tw * 0.50, vy + th * 0.16);
-                ctx.lineTo(vx + tw * 0.90, vy + th * 0.45);
-                ctx.closePath();
+                ctx.ellipse(vx + tw * 0.5, vy + th * 0.68, tw * 0.58, th * 0.42, 0, 0, Math.PI * 2);
                 ctx.fill();
               }
+
+              // Timber-framed cream plaster walls
+              const wx = vx + tw * 0.16, wy = vy + th * 0.44, ww = tw * 0.68, wh = th * 0.40;
+              ctx.fillStyle = isClosed ? '#9a9488' : '#efe3c8';
+              ctx.fillRect(wx, wy, ww, wh);
+              ctx.fillStyle = isClosed ? 'rgba(30, 28, 24, 0.22)' : 'rgba(130, 96, 56, 0.18)';
+              ctx.fillRect(wx + ww * 0.62, wy, ww * 0.38, wh);
+              ctx.strokeStyle = '#4a3520';
+              ctx.lineWidth = 1.4;
+              ctx.strokeRect(wx, wy, ww, wh);
+              // Timber beams
+              ctx.strokeStyle = isClosed ? '#52493e' : '#6e4726';
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.moveTo(wx + ww * 0.28, wy); ctx.lineTo(wx + ww * 0.28, wy + wh);
+              ctx.moveTo(wx + ww * 0.72, wy); ctx.lineTo(wx + ww * 0.72, wy + wh);
+              ctx.stroke();
+
+              // Open glowing amber doorway (unvisited) vs closed wooden door (visited)
+              const dw = ww * 0.30, dh = wh * 0.66;
+              const dx = vx + tw * 0.5 - dw * 0.5, dy = wy + wh - dh;
+              ctx.fillStyle = isClosed ? '#5c432c' : '#f59e0b';
+              ctx.fillRect(dx, dy, dw, dh);
+              if (!isClosed) {
+                ctx.fillStyle = '#fef08a';
+                ctx.fillRect(dx + 2, dy + 2, dw - 4, dh - 3);
+              }
+              ctx.strokeStyle = '#3b2614';
+              ctx.lineWidth = 1.3;
+              ctx.strokeRect(dx, dy, dw, dh);
+
+              // Stone chimney on right roof slope
+              ctx.fillStyle = isClosed ? '#6b7280' : '#94a3b8';
+              ctx.fillRect(vx + tw * 0.66, vy + th * 0.14, tw * 0.12, th * 0.22);
+              ctx.strokeStyle = '#334155';
+              ctx.lineWidth = 1.1;
+              ctx.strokeRect(vx + tw * 0.66, vy + th * 0.14, tw * 0.12, th * 0.22);
+
+              // Iconic FE GBA pitched terracotta shingle roof
+              const roofG = ctx.createLinearGradient(vx + tw * 0.1, vy + th * 0.12, vx + tw * 0.9, vy + th * 0.48);
+              roofG.addColorStop(0, isClosed ? '#7c5346' : '#dc4c24');
+              roofG.addColorStop(1, isClosed ? '#4f332b' : '#992714');
+              ctx.fillStyle = roofG;
+              ctx.beginPath();
+              ctx.moveTo(vx + tw * 0.08, vy + th * 0.47);
+              ctx.lineTo(vx + tw * 0.50, vy + th * 0.12);
+              ctx.lineTo(vx + tw * 0.92, vy + th * 0.47);
+              ctx.closePath();
+              ctx.fill();
+              ctx.strokeStyle = '#3b150c';
+              ctx.lineWidth = 1.5;
+              ctx.stroke();
+              // Roof ridge highlight
+              ctx.strokeStyle = isClosed ? 'rgba(220,200,190,0.25)' : 'rgba(255, 210, 170, 0.55)';
+              ctx.lineWidth = 1.4;
+              ctx.beginPath();
+              ctx.moveTo(vx + tw * 0.15, vy + th * 0.43);
+              ctx.lineTo(vx + tw * 0.50, vy + th * 0.16);
+              ctx.stroke();
               ctx.restore();
             }
           }

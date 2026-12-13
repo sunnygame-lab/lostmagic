@@ -3194,11 +3194,15 @@
         cg_story_ch3_arena: "assets/opt_cg_story_ch3_arena.webp",
         cg_story_ch4_duel: "assets/opt_cg_story_ch4_duel.webp",
         cg_story_ch6_harbor: "assets/opt_cg_story_ch6_harbor.webp",
+        cg_story_ch9_clash: "assets/opt_cg_story_ch9_clash.webp",
         cg_story_ch13_vault: "assets/opt_cg_story_ch13_vault.webp",
         cg_story_ch14_onsen: "assets/opt_cg_story_ch14_onsen.webp",
+        cg_story_ch15_projection: "assets/opt_cg_story_ch15_projection.webp",
         cg_story_ch17_defection: "assets/opt_cg_story_ch17_defection.webp",
         cg_story_ch21_atlas: "assets/opt_cg_story_ch21_atlas.webp",
         cg_story_ch28_emperor: "assets/opt_cg_story_ch28_emperor.webp",
+        cg_story_ch29_babel: "assets/opt_cg_story_ch29_babel.webp",
+        cg_story_demon_god: "assets/opt_cg_story_demon_god.webp",
         cg_prologue_solaris: "assets/opt_cg_prologue_solaris.webp",
         cg_prologue_runewall: "assets/opt_cg_prologue_runewall.webp",
         cg_prologue_arcana: "assets/opt_cg_prologue_arcana.webp",
@@ -7253,11 +7257,17 @@
           if (chId === 6 && !/幕間|紅衣神官|地窖|暗殺隊長/.test(t) && /黑鯨號|黑潮碼頭|海霧|馬庫斯|艦隊/.test(t)) {
             return { key: 'cg_story_ch6_harbor', title: '🎬 劇情 CG · 血色港灣・黑鯨號出航', bgm: 'story_heroic', cgCast: ['alwin', 'balthazar'] };
           }
+          if (chId === 9 && sceneMode === 'before' && /正面硬撼|光之聖印|純淨溫暖|震開艾爾文|黑霧污染/.test(t)) {
+            return { key: 'cg_story_ch9_clash', title: '🎬 劇情 CG · 赤岩關高台・黑龍與聖印金光交鋒', bgm: 'boss', cgCast: ['alwin', 'kael'] };
+          }
           if (chId === 13 && /星象秘庫|太古血紋|原初聖印|奧古斯都|四國始祖/.test(t)) {
             return { key: 'cg_story_ch13_vault', title: '🎬 劇情 CG · 星象秘庫・失落魔法真相', bgm: 'story_tension', cgCast: ['alwin', 'zephyr', 'gideon'] };
           }
           if (chId === 14 && /溫泉|秘湯|水霧|泡得|浴布|偷襲/.test(t)) {
             return { key: 'cg_story_ch14_onsen', title: '🎬 劇情 CG · 山谷秘湯營地・夜襲前夕', bgm: 'story', cgCast: ['alwin', 'marcus', 'gaston', 'torin'] };
+          }
+          if (chId === 15 && sceneMode === 'after' && /馬爾科斯|投影|血霧|土之聖印|裂痕|幻象/.test(t)) {
+            return { key: 'cg_story_ch15_projection', title: '🎬 劇情 CG · 黑金莊園・大司祭馬爾科斯血霧投影', bgm: 'story_tension', cgCast: ['alwin', 'boss_marcus_evil', '馬爾科斯'] };
           }
           if (chId === 17 && /倒戈|德雷克|黑龍|戰俘|處決|搶回來/.test(t)) {
             return { key: 'cg_story_ch17_defection', title: '🎬 劇情 CG · 黑龍將軍德雷克正式倒戈', bgm: 'story_heroic', cgCast: ['alwin', 'kael'] };
@@ -7265,12 +7275,18 @@
           if (chId === 21 && /石棺|阿特拉斯|太古|守墓人|25|星脈遺跡/.test(t)) {
             return { key: 'cg_story_ch21_atlas', title: '🎬 劇情 CG · 太古墓穴・守墓人阿特拉斯甦醒', bgm: 'story_heroic', cgCast: ['alwin', 'hector'] };
           }
-          if (chId === 28 && /維克多|黑鐵長城|皇帝|大王子|洗腦/.test(t)) {
+          if (chId === 28 && /維克多|黑鐵長城|皇帝|大王子|洗腦|深淵心紋/.test(t)) {
             return { key: 'cg_story_ch28_emperor', title: '🎬 劇情 CG · 黑鐵長城・皇帝維克多親征', bgm: 'boss', cgCast: ['kael', 'titus', 'boss_victor'] };
+          }
+          if (chId === 29 && sceneMode === 'before' && /血紋魔塔|巴別|懸浮|馬爾科斯|四印共鳴|帝都廢墟/.test(t)) {
+            return { key: 'cg_story_ch29_babel', title: '🎬 劇情 CG · 崩塌帝都・血紋魔塔巴別升空', bgm: 'boss', cgCast: ['boss_marcus_evil', '馬爾科斯'] };
           }
 
           if (chId === 40 && (sceneMode === 'after' || /黎明|曙光|解放|和平|凱旋|終結|重迎|未來|金色星塵|朝陽的草地|初升的太陽|我們回家吧/.test(t))) {
             return { key: 'cg_story_dawn', title: '🎬 劇情 CG · 奧瑞亞解放黎明', bgm: 'victory', cgCast: ['alwin', 'marcus', 'claire', 'lyra', 'sora'] };
+          }
+          if (chId >= 38 && /血紋魔神|太古之神|浮游核心|魔神心臟|終焉聖刃|吞噬四國|虛空裂縫/.test(t)) {
+            return { key: 'cg_story_demon_god', title: '🎬 劇情 CG · 虛空裂縫・太古血紋魔神降臨', bgm: 'boss', cgCast: ['alwin', 'boss_corrupt_king', '血紋魔神', '魔神'] };
           }
           if (chId >= 37 && /馬爾科斯|魔神|決戰|血月|審判|最終/.test(t)) {
             return { key: 'cg_story_climax', title: '🎬 劇情 CG · 血月祭壇最終決戰', bgm: 'boss', cgCast: ['alwin', 'marcus', 'boss_marcus_evil', '馬爾科斯', '魔神', '大祭司'] };

@@ -300,28 +300,30 @@
     }
 
     @keyframes feCutinSlideLeft {
-      0%   { opacity: 0; transform: translateX(-110px) scale(1.04); filter: brightness(1.9); }
-      12%  { opacity: 1; transform: translateX(0px) scale(1.01); filter: brightness(1.08); }
-      20%  { transform: translateX(0px) scale(1); filter: brightness(1); }
-      86%  { opacity: 1; transform: translateX(0px) scale(1); }
-      100% { opacity: 0; transform: translateX(-70px) scale(0.98); }
+      0%   { opacity: 0; transform: translate3d(-110px, 0, 0) scale(1.04); }
+      14%  { opacity: 1; transform: translate3d(0, 0, 0) scale(1.01); }
+      22%  { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+      86%  { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+      100% { opacity: 0; transform: translate3d(-70px, 0, 0) scale(0.98); }
     }
     @keyframes feCutinSlideRight {
-      0%   { opacity: 0; transform: translateX(110px) scale(1.04); filter: brightness(1.9); }
-      12%  { opacity: 1; transform: translateX(0px) scale(1.01); filter: brightness(1.08); }
-      20%  { transform: translateX(0px) scale(1); filter: brightness(1); }
-      86%  { opacity: 1; transform: translateX(0px) scale(1); }
-      100% { opacity: 0; transform: translateX(70px) scale(0.98); }
+      0%   { opacity: 0; transform: translate3d(110px, 0, 0) scale(1.04); }
+      14%  { opacity: 1; transform: translate3d(0, 0, 0) scale(1.01); }
+      22%  { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+      86%  { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+      100% { opacity: 0; transform: translate3d(70px, 0, 0) scale(0.98); }
     }
     @keyframes feCutinPortrait {
-      0%   { transform: scale(1.10) translateY(14px); opacity: 0; }
-      14%  { transform: scale(1.02) translateY(0px); opacity: 1; }
-      86%  { transform: scale(1.06) translateY(-4px); opacity: 1; }
-      100% { transform: scale(1.10) translateY(-10px); opacity: 0; }
+      0%   { transform: translate3d(0, 14px, 0) scale(1.08); opacity: 0; }
+      14%  { transform: translate3d(0, 0, 0) scale(1.01); opacity: 1; }
+      86%  { transform: translate3d(0, -4px, 0) scale(1.05); opacity: 1; }
+      100% { transform: translate3d(0, -10px, 0) scale(1.08); opacity: 0; }
     }
     #battle-cutin {
       width: clamp(240px, 34%, 440px);
-      filter: drop-shadow(0 0 18px rgba(255, 255, 255, 0.45)) drop-shadow(0 12px 32px rgba(0, 0, 0, 0.85));
+      will-change: transform, opacity;
+      transform: translateZ(0);
+      backface-visibility: hidden;
     }
     #battle-cutin.cutin-left {
       left: 2%;
@@ -346,9 +348,9 @@
       animation: feCutinSlideRight 1.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
     @keyframes pskillPop {
-      0%   { opacity: 0; transform: translate(-50%, -8px) scale(0.76); filter: brightness(1.9); }
-      28%  { opacity: 1; transform: translate(-50%, 0px) scale(1.07); filter: brightness(1.2); }
-      100% { opacity: 1; transform: translate(-50%, 0px) scale(1); filter: brightness(1); }
+      0%   { opacity: 0; transform: translate3d(-50%, -8px, 0) scale(0.76); }
+      28%  { opacity: 1; transform: translate3d(-50%, 0px, 0) scale(1.06); }
+      100% { opacity: 1; transform: translate3d(-50%, 0px, 0) scale(1); }
     }
     .pskill-pop {
       animation: pskillPop 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -5897,6 +5899,8 @@
         statusArtMode: 'card',
         statusQuoteIdx: 0,
         hudUnit: null,
+        convoy: [],
+        convoyInitialized: false,
         logs: []
       };
 
@@ -6743,6 +6747,8 @@
             unlockedCh: state.unlockedCh,
             gold: state.gold,
             bonds: state.bonds || {},
+            convoy: Array.isArray(state.convoy) ? state.convoy : [],
+            convoyInitialized: !!state.convoyInitialized,
             roster: state.roster.map((p) => ({
               id: p.id, recruited: p.recruited, deployed: p.deployed,
               lv: p.lv, exp: p.exp, maxHp: p.maxHp, atk: p.atk, skl: p.skl, spd: p.spd, def: p.def, res: p.res,
@@ -6763,6 +6769,8 @@
           if (typeof data.unlockedCh === 'number') state.unlockedCh = clamp(data.unlockedCh, 0, CHAPTERS.length - 1);
           if (typeof data.gold === 'number') state.gold = data.gold;
           if (data.bonds && typeof data.bonds === 'object') state.bonds = data.bonds;
+          if (Array.isArray(data.convoy)) state.convoy = data.convoy;
+          if (typeof data.convoyInitialized === 'boolean') state.convoyInitialized = data.convoyInitialized;
           if (Array.isArray(data.roster)) {
             for (const saved of data.roster) {
               const target = state.roster.find((p) => p.id === saved.id);
@@ -11317,7 +11325,7 @@
 
           for (const g of sideState.ghosts) {
             const gImg = getUnitFrameImg(u, g.frame ?? fIdx, sideState.useDamaged);
-            drawOne(gImg, g.dx, g.dy, g.sx ?? 1, g.sy ?? 1, g.rot ?? 0, g.alpha, 'brightness(1.45)', true);
+            drawOne(gImg, g.dx, g.dy, g.sx ?? 1, g.sy ?? 1, g.rot ?? 0, g.alpha, null, true);
           }
           drawOne(im, sideState.dx, sideState.dy, (sideState.sx || 1) * breathSx, (sideState.sy || 1) * breathSy, (sideState.rot || 0) + breathRot, 1, null, false);
         }
@@ -11340,9 +11348,7 @@
             const scale = Math.max(bw / bg.naturalWidth, bh / bg.naturalHeight);
             const dw = bg.naturalWidth * scale;
             const dh = bg.naturalHeight * scale;
-            if (bgInfo.filter) bCtx.filter = bgInfo.filter;
             bCtx.drawImage(bg, (bw - dw) / 2, (bh - dh) / 2, dw, dh);
-            bCtx.filter = 'none';
             if (bgInfo.tint) {
               bCtx.fillStyle = bgInfo.tint;
               bCtx.fillRect(0, 0, bw, bh);
@@ -11804,14 +11810,14 @@
             pfx.spawn(preset.kind, { xNorm: targetXNorm, yNorm: 0.54, dir, pal: preset.pal, dur: isCrit ? 0.72 : 0.56, isCrit });
 
             if (isCrit) {
-              ofx.spawn('impacts/critical-hit', { xNorm: targetXNorm, yNorm: 0.58, flip: actorIsRight, scale: 1.82, maxT: 1.0 });
-              pfx.spawn('critical_hit', { xNorm: targetXNorm, yNorm: 0.52, pal: PixelFX.PALETTES.crit, dur: 0.58, scale: 1.45 });
-              pfx.triggerShake(15.0, 0.50);
+              const _hasCritOfx = ofx.spawn('impacts/critical-hit', { xNorm: targetXNorm, yNorm: 0.58, flip: actorIsRight, scale: 1.72, maxT: 0.92 });
+              if (!_hasCritOfx) pfx.spawn('critical_hit', { xNorm: targetXNorm, yNorm: 0.52, pal: PixelFX.PALETTES.crit, dur: 0.52, scale: 1.38 });
+              pfx.triggerShake(13.5, 0.44);
             } else {
               pfx.triggerShake(7.2, 0.28);
             }
 
-            pfx.burstParticles(targetXNorm, 0.54, isCrit ? 68 : 34, isCrit ? [...preset.pal, '#fde047', '#ffffff'] : preset.pal, {
+            pfx.burstParticles(targetXNorm, 0.54, isCrit ? 30 : 24, isCrit ? [...preset.pal, '#fde047', '#ffffff'] : preset.pal, {
               minSpd: isCrit ? 85 : 65,
               maxSpd: isCrit ? 280 : 185,
               liftVy: isCrit ? -115 : -80,
@@ -16203,48 +16209,113 @@
         slotsGrid.querySelectorAll('[data-slot-rm]').forEach((b) => {
           b.addEventListener('click', () => {
             const idx = Number(b.getAttribute('data-slot-rm'));
-            sel.items.splice(idx, 1);
+            const removed = sel.items.splice(idx, 1)[0];
+            ensureConvoyStock();
+            if (removed && removed.key) state.convoy.push(removed);
             ensureHeroItems(sel);
             saveProgress();
             renderPrepModal();
           });
         });
 
-        // Render Convoy (Filtered by Class Weapon Proficiency OR Healing Potions)
+        // Render REAL Finite Convoy Warehouse (Filtered by Class Weapon Proficiency OR Healing Potions)
+        renderPrepConvoyList(sel, prof.types);
+      }
+
+      function ensureConvoyStock() {
+        if (!Array.isArray(state.convoy)) state.convoy = [];
+        if (Array.isArray(state.convoyPurchases) && state.convoyPurchases !== state.convoy) {
+          state.convoy.push(...state.convoyPurchases);
+        }
+        state.convoyPurchases = state.convoy;
+        if (!state.convoyInitialized && state.convoy.length === 0) {
+          ['vulnerary', 'vulnerary', 'ironSword', 'ironLance', 'ironAxe', 'ironBow', 'fireTome', 'healStaff'].forEach((k) => {
+            state.convoy.push(makeItemInstance(k));
+          });
+          state.convoyInitialized = true;
+        }
+        return state.convoy;
+      }
+
+      function renderPrepConvoyList(sel, allowedTypes) {
+        ensureConvoyStock();
         const convoyEl = document.getElementById('prep-convoy-list');
+        if (!convoyEl) return;
         const tabW = document.getElementById('prep-tab-weapon');
         const tabP = document.getElementById('prep-tab-potion');
-        tabW.className = prepConvoyTab === 'weapon'
-          ? 'px-2.5 py-0.5 rounded bg-amber-500/30 border border-amber-400/60 text-amber-200 text-xs font-bold cursor-pointer'
-          : 'px-2.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-slate-300 text-xs font-bold cursor-pointer';
-        tabP.className = prepConvoyTab === 'potion'
-          ? 'px-2.5 py-0.5 rounded bg-emerald-500/30 border border-emerald-400/60 text-emerald-200 text-xs font-bold cursor-pointer'
-          : 'px-2.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-slate-300 text-xs font-bold cursor-pointer';
+        if (tabW) {
+          tabW.className = prepConvoyTab === 'weapon'
+            ? 'px-2.5 py-0.5 rounded bg-amber-500/30 border border-amber-400/60 text-amber-200 text-xs font-bold cursor-pointer'
+            : 'px-2.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-slate-300 text-xs font-bold cursor-pointer';
+        }
+        if (tabP) {
+          tabP.className = prepConvoyTab === 'potion'
+            ? 'px-2.5 py-0.5 rounded bg-emerald-500/30 border border-emerald-400/60 text-emerald-200 text-xs font-bold cursor-pointer'
+            : 'px-2.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-slate-300 text-xs font-bold cursor-pointer';
+        }
 
-        const poolKeys = prepConvoyTab === 'potion'
-          ? POTION_POOL
-          : prof.types.flatMap((t) => CLASS_WEAPON_POOL[t] || []);
+        const allowedSet = new Set(allowedTypes || []);
+        const allowedKeys = new Set(
+          prepConvoyTab === 'potion'
+            ? POTION_POOL
+            : Array.from(allowedSet).flatMap((t) => CLASS_WEAPON_POOL[t] || [])
+        );
+
+        // Group real warehouse instances by (key + forgeLv + uses) so stock count is crystal clear!
+        const grouped = [];
+        const groupMap = new Map();
+        state.convoy.forEach((it, rawIdx) => {
+          if (!it || !it.key) return;
+          const w = WEAPONS[it.key];
+          if (!w) return;
+          const matchesTab = prepConvoyTab === 'potion'
+            ? !!w.isPotion
+            : (!w.isPotion && (allowedKeys.has(it.key) || allowedSet.has(w.type) || (w.isMagic && allowedSet.has('magic'))));
+          if (!matchesTab) return;
+          const gKey = `${it.key}|${it.forgeLv || 0}|${it.uses ?? w.maxUses ?? 30}`;
+          if (!groupMap.has(gKey)) {
+            const entry = { key: it.key, w, forgeLv: it.forgeLv || 0, uses: it.uses ?? w.maxUses ?? 30, maxUses: it.maxUses ?? w.maxUses ?? 30, indices: [] };
+            groupMap.set(gKey, entry);
+            grouped.push(entry);
+          }
+          groupMap.get(gKey).indices.push(rawIdx);
+        });
 
         const full = sel.items.length >= 5;
-        convoyEl.innerHTML = poolKeys.map((k) => {
-          const w = WEAPONS[k];
-          if (!w) return '';
+        if (grouped.length === 0) {
+          convoyEl.innerHTML = `<div class="p-4 text-center rounded-xl bg-slate-950/60 border border-slate-700/70 text-xs text-slate-400">
+            <div class="text-lg mb-1">🏛️</div>
+            <div>倉庫目前冇符合此角色職業嘅${prepConvoyTab === 'potion' ? '回復道具' : '武器裝備'}</div>
+            <div class="text-[10.5px] text-slate-500 mt-1">可前往「商店」購買，或由其他角色卸下裝備放回倉庫轉移</div>
+          </div>`;
+          return;
+        }
+
+        convoyEl.innerHTML = grouped.map((g, gi) => {
+          const forgeBadge = g.forgeLv > 0 ? ` <span class="text-amber-300">+${g.forgeLv}</span>` : '';
           return `<div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-700/80 flex items-center justify-between gap-2">
             <div class="min-w-0">
-              <div class="text-xs font-extrabold text-white">${w.icon} ${w.name} <span class="text-[10px] font-mono text-amber-300">(${w.maxUses || 30}次)</span></div>
-              <div class="text-[11px] text-slate-400 truncate">${w.isPotion ? w.desc : `威力 ${w.mt} · 命中 ${w.hit}% · 必殺 ${w.crit}% · 射程 ${w.minR}-${w.maxR}`}</div>
+              <div class="text-xs font-extrabold text-white">${g.w.icon} ${g.w.name}${forgeBadge} <span class="px-1.5 py-0.5 rounded bg-sky-500/25 border border-sky-400/50 text-[10px] font-mono text-sky-200">庫存 ×${g.indices.length}</span> <span class="text-[10px] font-mono text-amber-300">(${g.uses}/${g.maxUses}次)</span></div>
+              <div class="text-[11px] text-slate-400 truncate">${g.w.isPotion ? g.w.desc : `威力 ${g.w.mt + g.forgeLv * 2} · 命中 ${g.w.hit + g.forgeLv * 5}% · 必殺 ${g.w.crit}% · 射程 ${g.w.minR}-${g.w.maxR}`}</div>
             </div>
-            <button type="button" data-convoy-add="${k}" ${full ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg text-xs font-extrabold shrink-0 ${full ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-sky-600 hover:bg-sky-500 text-white cursor-pointer'}">${full ? '已滿' : '+ 裝備'}</button>
+            <button type="button" data-convoy-take="${gi}" ${full ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg text-xs font-extrabold shrink-0 ${full ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-sky-600 hover:bg-sky-500 text-white cursor-pointer'}">${full ? '已滿' : '+ 領取'}</button>
           </div>`;
         }).join('');
 
-        convoyEl.querySelectorAll('[data-convoy-add]').forEach((b) => {
+        convoyEl.querySelectorAll('[data-convoy-take]').forEach((b) => {
           b.addEventListener('click', () => {
             if (sel.items.length >= 5) return;
-            sel.items.push(makeItemInstance(b.getAttribute('data-convoy-add'))); AudioFX.equip();
-            ensureHeroItems(sel);
-            saveProgress();
-            renderPrepModal();
+            const g = grouped[Number(b.getAttribute('data-convoy-take'))];
+            if (!g || g.indices.length === 0) return;
+            const takeIdx = g.indices[g.indices.length - 1];
+            const takenItem = state.convoy.splice(takeIdx, 1)[0];
+            if (takenItem) {
+              sel.items.push(takenItem);
+              AudioFX.equip();
+              ensureHeroItems(sel);
+              saveProgress();
+              renderPrepModal();
+            }
           });
         });
       }
@@ -16578,32 +16649,8 @@
               }
             });
           }
-          // Re-filter Convoy by hero's PROMOTED allowed weapon types
-          if (prepConvoyTab === 'weapon') {
-            const convoyEl = document.getElementById('prep-convoy-list');
-            const poolKeys = allowed.flatMap((t) => CLASS_WEAPON_POOL[t] || []);
-            const full = sel.items.length >= 5;
-            convoyEl.innerHTML = poolKeys.map((k) => {
-              const w = WEAPONS[k];
-              if (!w) return '';
-              return `<div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-700/80 flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="text-xs font-extrabold text-white">${w.icon} ${w.name} <span class="text-[10px] font-mono text-amber-300">(${w.maxUses || 30}次)</span></div>
-                  <div class="text-[11px] text-slate-400 truncate">威力 ${w.mt} · 命中 ${w.hit}% · 必殺 ${w.crit}% · 射程 ${w.minR}-${w.maxR}</div>
-                </div>
-                <button type="button" data-convoy-add="${k}" ${full ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg text-xs font-extrabold shrink-0 ${full ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-sky-600 hover:bg-sky-500 text-white cursor-pointer'}">${full ? '已滿' : '+ 裝備'}</button>
-              </div>`;
-            }).join('');
-            convoyEl.querySelectorAll('[data-convoy-add]').forEach((b) => {
-              b.addEventListener('click', () => {
-                if (sel.items.length >= 5) return;
-                sel.items.push(makeItemInstance(b.getAttribute('data-convoy-add')));
-                ensureHeroItems(sel);
-                saveProgress();
-                renderPrepModal();
-              });
-            });
-          }
+          // Re-filter REAL Finite Convoy by hero's PROMOTED allowed weapon types
+          renderPrepConvoyList(sel, allowed);
         } else if (prepHubMode === 'class') {
           renderPrepClassView(sel);
         } else if (prepHubMode === 'wshop' || prepHubMode === 'ishop' || prepHubMode === 'forge') {
@@ -16813,7 +16860,7 @@
         const goldValEl = document.getElementById('prep-shop-gold-val');
         if (goldValEl) goldValEl.textContent = (state.gold || 0).toLocaleString();
         const isConvoy = prepShopTarget === 'convoy';
-        if (!Array.isArray(state.convoyPurchases)) state.convoyPurchases = [];
+        ensureConvoyStock();
 
         // === LEFT HALF: Customer Portrait + 5-Slot Bag (or Convoy Stock) ===
         const buyerEl = document.getElementById('prep-shop-buyer-card');

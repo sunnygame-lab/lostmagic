@@ -3190,6 +3190,7 @@
         boss_crimson_envoy_dmg_f3: "assets/opt_boss_crimson_envoy_dmg_f3.webp",
         cg_story_dawn: "assets/opt_cg_story_dawn.webp",
         cg_story_ch1_village: "assets/opt_cg_story_ch1_village.webp",
+        cg_story_ch2_canyon: "assets/opt_cg_story_ch2_canyon.webp",
         cg_story_ch3_arena: "assets/opt_cg_story_ch3_arena.webp",
         cg_story_ch6_harbor: "assets/opt_cg_story_ch6_harbor.webp",
         cg_story_ch13_vault: "assets/opt_cg_story_ch13_vault.webp",
@@ -7236,6 +7237,9 @@
           const chId = (chObj && typeof chObj.id === 'number') ? chObj.id : -1;
           if (chId === 1 && /焦土|斥候|背靠背|加雷斯|羅蘭|民房/.test(t)) {
             return { key: 'cg_story_ch1_village', title: '🎬 劇情 CG · 焦土村落救援加雷斯與羅蘭', bgm: 'story_tension', cgCast: ['alwin', 'marcus', 'claire', 'fenrir', 'torin'] };
+          }
+          if (chId === 2 && (sceneMode === 'before' || /迷霧峽谷|紫黑|帝國士兵|封死退路|黑霧|黑袍/.test(t))) {
+            return { key: 'cg_story_ch2_canyon', title: '🎬 劇情 CG · 迷霧峽谷紫霧伏擊', bgm: 'story_tension', cgCast: ['alwin', 'marcus', 'claire', 'fenrir', 'torin'] };
           }
           if (chId === 3 && /酒館|角鬥場|掀桌|凱恩|維托|賞金獵人/.test(t)) {
             return { key: 'cg_story_ch3_arena', title: '🎬 劇情 CG · 鐵血鎮角鬥場大亂鬥', bgm: 'story_heroic', cgCast: ['alwin', 'lyra', 'magnus'] };

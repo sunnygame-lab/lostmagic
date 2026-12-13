@@ -1749,6 +1749,29 @@
             </div>
           </div>
 
+          <!-- In-Battle Battlefield Mechanic Intro Dialogue (Fire Emblem / Langrisser Tactical Comms) -->
+          <div id="battle-mech-dialogue" class="hidden fixed inset-x-0 bottom-3 z-40 px-3 flex justify-center pointer-events-none">
+            <div id="bmd-card" class="pointer-events-auto w-full max-w-2xl rounded-2xl bg-slate-950/95 border-2 border-amber-400/80 shadow-[0_12px_40px_rgba(0,0,0,0.85)] overflow-hidden flex items-stretch gap-3 p-2.5 sm:p-3 cursor-pointer">
+              <div class="w-16 h-20 sm:w-20 sm:h-24 rounded-xl overflow-hidden border-2 border-amber-300/70 bg-slate-900 shrink-0">
+                <img id="bmd-portrait" src="" alt="" class="w-full h-full object-cover object-top" />
+              </div>
+              <div class="flex-1 min-w-0 flex flex-col justify-between">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span id="bmd-speaker" class="text-xs sm:text-sm font-black text-amber-200 truncate">艾爾文</span>
+                    <span id="bmd-badge" class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-[10px] font-extrabold text-amber-200 truncate">⚡ 戰場機制</span>
+                  </div>
+                  <span id="bmd-step" class="text-[10px] font-mono text-slate-400 shrink-0">1 / 2</span>
+                </div>
+                <p id="bmd-text" class="text-xs sm:text-[13px] text-slate-100 leading-relaxed my-1"></p>
+                <div class="flex items-center justify-between gap-2">
+                  <span id="bmd-rule" class="text-[10.5px] text-sky-300/95 font-bold truncate"></span>
+                  <button type="button" id="bmd-next" class="px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black shrink-0 cursor-pointer">繼續 ▸</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <!-- Visual Novel Story & Side-Event Cutscene Modal -->
           <div id="story-modal" class="hidden fixed inset-0 z-50 bg-[#050914] flex items-center justify-center overflow-hidden">
             <!-- STRICT 16:9 LOCKED THEATRICAL STAGE -->
@@ -6689,6 +6712,7 @@
         state.activeTreasures = (ch.treasureNodes || []).map((tn) => ({ ...tn, state: 'open' }));
         state.reinforcements = (ch.reinforcements || []).map((w) => ({ ...w, triggered: false }));
         state.hazardCleared = false;
+        state.hazardIntroduced = false;
         state.visibleTiles = new Set();
         recomputeFogOfWar();
         recomputeDangerZone();
@@ -10116,7 +10140,10 @@
               addFloatingText(sw.x, sw.y, `⚡ ${sw.label}解除！`, '#fde047');
               const remSw = state.activeSwitches.filter((s) => !s.activated).length;
               addLog(`⚡ ${u.name} 成功壓制「${sw.label}」！${remSw > 0 ? `（尚餘 ${remSw} 處）` : '全部機關已解除！'}`, 'gold');
-              if (remSw === 0) state.hazardCleared = true;
+              if (remSw === 0) {
+                state.hazardCleared = true;
+                if (typeof showHazardClearedDialogue === 'function') showHazardClearedDialogue(CHAPTERS[state.chapterIdx], u);
+              }
               updateTopBar();
             }
           }
@@ -12999,6 +13026,7 @@
         const curChHaz = CHAPTERS[state.chapterIdx];
         if (curChHaz && curChHaz.hazard && !state.hazardCleared) {
           const hz = curChHaz.hazard;
+          let hazardFiredThisTurn = false;
           if (hz.type === 'hot_spring' || (hz.type === 'arena_fervor' && state.turn % 2 === 0) || (hz.type === 'tide_surge' && hz.dmg < 0 && state.turn % 2 === 0) || (hz.type === 'eclipse_pulse' && curChHaz.id === 40 && state.turn % 2 === 0)) {
             const healAmt = Math.max(2, Math.abs(hz.dmg || 3));
             let hCnt = 0;
@@ -13010,6 +13038,7 @@
                 hCnt++;
               }
             }
+            hazardFiredThisTurn = true;
             if (hCnt > 0) addLog(`✨ 【${hz.name}】${hz.note}`, 'good');
           } else if (hz.type === 'pillar_blessing') {
             const healAmt = Math.max(2, Math.abs(hz.dmg || 3));
@@ -13025,6 +13054,7 @@
                 }
               }
             }
+            if (state.turn === 1 || hCnt > 0) hazardFiredThisTurn = true;
             if (hCnt > 0) addLog(`🏛️ 【${hz.name}】${hz.note}`, 'good');
           } else if (
             hz.type === 'poison_mist'
@@ -13044,7 +13074,12 @@
                 }
               }
             }
+            hazardFiredThisTurn = true;
             if (hitCnt > 0) addLog(`⚡ 【${hz.name}】${hz.note}`, 'bad');
+          }
+          if (hazardFiredThisTurn && !state.hazardIntroduced && typeof showHazardIntroDialogue === 'function') {
+            state.hazardIntroduced = true;
+            showHazardIntroDialogue(curChHaz, hz);
           }
         }
 
@@ -13057,6 +13092,141 @@
         renderRosterList();
         showPhaseBanner(true);
         ui.statusHint.textContent = '我方回合開始！點擊藍色 Q版單位進行作戰';
+      }
+
+      // In-Battle Battlefield Mechanic Intro & Cleared Tactical Dialogue
+      function openBattleMechDialogue(beats, badgeText, ruleText) {
+        const wrap = document.getElementById('battle-mech-dialogue');
+        const card = document.getElementById('bmd-card');
+        const port = document.getElementById('bmd-portrait');
+        const spk = document.getElementById('bmd-speaker');
+        const badge = document.getElementById('bmd-badge');
+        const step = document.getElementById('bmd-step');
+        const txt = document.getElementById('bmd-text');
+        const rule = document.getElementById('bmd-rule');
+        const btn = document.getElementById('bmd-next');
+        if (!wrap || !card || !Array.isArray(beats) || beats.length === 0) return;
+
+        let idx = 0;
+        const renderBeat = () => {
+          const b = beats[idx];
+          const u = b.unit;
+          const rig = u ? getUnitArtKey(u) : 'alwin';
+          if (port) port.src = ART_PATHS[`${rig}_card`] || ART_PATHS[rig] || ART_PATHS.alwin_card;
+          if (spk) spk.textContent = u ? `${u.name}（${u.cls || '我軍'}）` : '軍團戰術簡報';
+          if (badge) badge.textContent = badgeText || '⚡ 戰場機制觸發';
+          if (step) step.textContent = `${idx + 1} / ${beats.length}`;
+          if (txt) txt.textContent = b.text;
+          if (rule) rule.textContent = ruleText || '';
+          if (btn) btn.textContent = idx < beats.length - 1 ? '下一句 ▸' : '明白了 ▸';
+        };
+
+        const advance = (ev) => {
+          if (ev) ev.stopPropagation();
+          idx++;
+          if (idx >= beats.length) {
+            wrap.classList.add('hidden');
+            card.onclick = null;
+            if (btn) btn.onclick = null;
+          } else {
+            if (typeof AudioFX !== 'undefined' && AudioFX.click) AudioFX.click();
+            renderBeat();
+          }
+        };
+
+        renderBeat();
+        wrap.classList.remove('hidden');
+        card.onclick = advance;
+        if (btn) btn.onclick = advance;
+      }
+
+      function pickBattleCommsPair(preferredIds) {
+        const alive = state.units.filter((u) => u.team === 'player' && u.alive);
+        if (alive.length === 0) return [null, null];
+        let advisor = null;
+        for (const pid of (preferredIds || [])) {
+          advisor = alive.find((u) => u.id === pid);
+          if (advisor) break;
+        }
+        const leader = alive.find((u) => u.isLord) || alive[0];
+        if (!advisor || advisor === leader) {
+          advisor = alive.find((u) => u !== leader) || leader;
+        }
+        return [advisor, leader];
+      }
+
+      function showHazardIntroDialogue(ch, hz) {
+        if (!ch || !hz) return;
+        const hasSwitches = Array.isArray(state.activeSwitches) && state.activeSwitches.length > 0;
+        const prefByType = {
+          poison_mist: ['fenrir', 'sora', 'cedric', 'gideon', 'claire'],
+          volcano_embers: ['bruno', 'sora', 'kael', 'claire', 'marcus'],
+          blizzard_chill: ['titus', 'bjorn', 'kael', 'claire'],
+          lightning_storm: ['hector', 'sora', 'gideon', 'marcus'],
+          eclipse_pulse: ['gideon', 'zephyr', 'hector', 'sora'],
+          tide_surge: ['balthazar', 'orion', 'kael', 'marcus'],
+          hot_spring: ['lyra', 'bruno', 'torin', 'marcus'],
+          arena_fervor: ['lyra', 'julian', 'magnus', 'valen'],
+          pillar_blessing: ['claire', 'torin', 'titus', 'gideon']
+        };
+        const [advisor, leader] = pickBattleCommsPair(prefByType[hz.type] || ['sora', 'claire', 'marcus']);
+        const switchHint = hasSwitches ? '只要派人踏上並解除場上的機關，就能徹底消除這股威脅！' : '';
+        let line1 = '';
+        let line2 = '';
+
+        if (hz.type === 'poison_mist') {
+          line1 = `「唔……這股【${hz.name}】每回合都在侵蝕我們暴露在平地上的體力！${switchHint}」`;
+          line2 = `「大家別在空地久留！優先進駐要塞或石柱據點掩蔽，就能免疫毒氣侵蝕！」`;
+        } else if (hz.type === 'volcano_embers') {
+          line1 = `「小心頭頂！【${hz.name}】逢奇數回合就會波及平地，沒遮蔽的兄弟都會被灼傷！」`;
+          line2 = `「記住奇數回合前盡量站進要塞、石柱或林蔭下避火，再趁空檔一口氣反擊！」`;
+        } else if (hz.type === 'blizzard_chill') {
+          line1 = `「嘶……這陣【${hz.name}】刺骨得很！每隔三回合就會凍傷站在開闊地的隊友！」`;
+          line2 = `「推進陣型時多利用沿途要塞與樹林擋風，千萬別讓殘血夥伴暴露在風雪裡！」`;
+        } else if (hz.type === 'lightning_storm') {
+          line1 = `「注意天象！【${hz.name}】逢偶數回合便會劈落雷電，平地單位全都在落雷範圍內！」`;
+          line2 = `「明白！偶數回合到來前先搶佔要塞或樹林掩護，穩住血線再殺向敵將！」`;
+        } else if (hz.type === 'eclipse_pulse') {
+          if (ch.id === 40) {
+            line1 = `「星蝕與聖印正在激烈碰撞！奇數回合【${hz.name}】會震傷平地，偶數回合四國聖印會替全軍療傷！」`;
+            line2 = `「奇數守、偶數攻——抓緊這股潮汐節奏，一口氣斬碎魔神吧！」`;
+          } else {
+            line1 = `「魔力脈動開始了！逢奇數回合【${hz.name}】會震傷平地上的戰士！${switchHint}」`;
+            line2 = `「快善用石柱與要塞抵禦衝擊，同時優先摧毀場上的結界源頭！」`;
+          }
+        } else if (hz.type === 'tide_surge') {
+          if (hz.dmg < 0) {
+            line1 = `「哈哈！這陣【${hz.name}】順風吹得真痛快，逢偶數回合全軍都能振奮回血！」`;
+            line2 = `「順風在我方這邊——趁著每兩回合一次的恢復浪潮，全軍一口氣壓上去！」`;
+          } else {
+            line1 = `「抓穩甲板！每隔三回合【${hz.name}】就會拍擊船身，只有要塞或橋樑位置能穩住！」`;
+            line2 = `「算好浪頭的節奏搶佔甲板掩體，別被海浪打亂陣型！」`;
+          }
+        } else if (hz.type === 'hot_spring') {
+          line1 = `「哈哈！這池【${hz.name}】的暖氣真神，每回合都在幫大夥自動回復體力呢！」`;
+          line2 = `「有秘湯撐腰，我們完全不怕消耗戰——把這群偷襲的傢伙通通打回去！」`;
+        } else if (hz.type === 'arena_fervor') {
+          line1 = `「聽見四周的吶喊了嗎？【${hz.name}】讓全軍士氣沸騰，逢偶數回合全員都會自動回血！」`;
+          line2 = `「氣勢完全在我們這邊！配合這股戰意穩步推進，一舉拿下勝利！」`;
+        } else {
+          line1 = `「這座戰場有【${hz.name}】的地形加護——只要駐守在要塞、石柱或林地，每回合都能額外回復體力！」`;
+          line2 = `「善用有利據點輪流駐守回血，再逐步蠶食敵軍陣型吧！」`;
+        }
+
+        const beats = [{ unit: advisor, text: line1 }];
+        if (leader && leader !== advisor) beats.push({ unit: leader, text: line2 });
+        openBattleMechDialogue(beats, `⚡ 戰場機制 · ${hz.name}`, `📌 ${hz.note}`);
+      }
+
+      function showHazardClearedDialogue(ch, actorUnit) {
+        if (!ch || !ch.hazard) return;
+        const [advisor, leader] = pickBattleCommsPair([actorUnit?.id, 'sora', 'gideon', 'marcus']);
+        const speaker = actorUnit || advisor || leader;
+        openBattleMechDialogue(
+          [{ unit: speaker, text: `「搞定了！關鍵機關已全數解除，戰場上的【${ch.hazard.name}】徹底消散了！大家放開手腳進攻吧！」` }],
+          `✅ 機制已解除 · ${ch.hazard.name}`,
+          `📌 本關負面戰場環境傷害已完全消除！`
+        );
       }
 
       function checkVictoryOrDefeat() {
@@ -18340,6 +18510,7 @@
           cursor: state.cursor ? { x: state.cursor.x, y: state.cursor.y } : { x: 0, y: 0 },
           mapRows: (state.map || []).map((row) => row.join(',')),
           hazardCleared: !!state.hazardCleared,
+          hazardIntroduced: !!state.hazardIntroduced,
           activeSwitches: (state.activeSwitches || []).map((s) => ({ ...s })),
           activeRescues: (state.activeRescues || []).map((r) => ({ ...r })),
           activeTreasures: (state.activeTreasures || []).map((t) => ({ ...t })),
@@ -18417,6 +18588,7 @@
         state.activeTreasures = Array.isArray(bs.activeTreasures) ? bs.activeTreasures.map((t) => ({ ...t })) : [];
         state.reinforcements = Array.isArray(bs.reinforcements) ? bs.reinforcements.map((w) => ({ ...w })) : [];
         state.hazardCleared = !!bs.hazardCleared;
+        state.hazardIntroduced = !!bs.hazardIntroduced;
 
         const firstAlive = state.units.find((u) => u.team === 'player' && u.alive) || state.units[0];
         state.cursor = bs.cursor ? { x: bs.cursor.x, y: bs.cursor.y } : { x: firstAlive.x, y: firstAlive.y };

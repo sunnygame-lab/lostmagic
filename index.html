@@ -9112,43 +9112,41 @@
               tcCtx.restore();
               }
             } else if (t === 6) {
-              // Hand-Painted Langrisser HD Castle Wall Block (blended with grounded shadow!)
-              const wSpr = IMG.tile_wall;
-              if (wSpr && wSpr.complete && wSpr.naturalWidth > 0) {
-                tcCtx.save();
-                tcCtx.fillStyle = 'rgba(8, 12, 20, 0.42)';
-                tcCtx.fillRect(px, py + th * 0.82, tw, th * 0.22);
-                tcCtx.drawImage(wSpr, px - tw * 0.05, py - th * 0.12, tw * 1.10, th * 1.14);
-                tcCtx.restore();
-              } else {
-              // Fallback FE GBA Auto-Tiling Crenellated Castle Stone Wall
+              // Seamless Auto-Tiling Hand-Painted Limestone Crenellated Castle Wall (N/S/W/E Auto-Connect!)
               const wN = isType(x, y - 1, 6), wS = isType(x, y + 1, 6), wW = isType(x - 1, y, 6), wE = isType(x + 1, y, 6);
-              const faceH = wS ? 0 : Math.round(th * 0.38);
+              const faceH = wS ? 0 : Math.round(th * 0.40);
               const topH = th - faceH;
 
               tcCtx.save();
-              // Ground drop shadows onto south/east floor tiles
+              // Ground drop shadows onto exposed south/east floor tiles
               if (!wS) {
                 const sg = tcCtx.createLinearGradient(px, py + th, px, py + th + th * 0.28);
-                sg.addColorStop(0, 'rgba(8, 12, 20, 0.52)');
-                sg.addColorStop(1, 'rgba(8, 12, 20, 0)');
+                sg.addColorStop(0, 'rgba(12, 10, 8, 0.50)');
+                sg.addColorStop(1, 'rgba(12, 10, 8, 0)');
                 tcCtx.fillStyle = sg;
                 tcCtx.fillRect(px, py + th, tw + (wE ? 0 : tw * 0.14), th * 0.28);
               }
               if (!wE) {
                 const sgE = tcCtx.createLinearGradient(px + tw, py, px + tw + tw * 0.16, py);
-                sgE.addColorStop(0, 'rgba(8, 12, 20, 0.36)');
-                sgE.addColorStop(1, 'rgba(8, 12, 20, 0)');
+                sgE.addColorStop(0, 'rgba(12, 10, 8, 0.34)');
+                sgE.addColorStop(1, 'rgba(12, 10, 8, 0)');
                 tcCtx.fillStyle = sgE;
                 tcCtx.fillRect(px + tw, py, tw * 0.16, th);
               }
 
-              // 1) Crisp FE GBA Sunlit Ashlar Stone Rampart Top
-              const topCol = theme.name === 'twilight' ? '#7a8396' : (theme.name === 'volcano' || theme.name === 'abyss') ? '#5d5a69' : '#b2b6be';
+              // 1) Warm Painterly Limestone Rampart Top Walkway (seamlessly joined across neighbors)
+              const topCol = theme.name === 'twilight' ? '#7b8294'
+                : theme.name === 'abyss' ? '#584e6e'
+                : theme.name === 'volcano' ? '#6d625a'
+                : '#c8bc9f';
               tcCtx.fillStyle = topCol;
-              tcCtx.fillRect(px, py, tw + 0.5, topH + 0.5);
-              // Subtle ashlar stone flagstone lines on top walkway
-              tcCtx.strokeStyle = 'rgba(40, 48, 62, 0.28)';
+              tcCtx.fillRect(px - 0.5, py - 0.5, tw + 1, topH + 1);
+              // Subtle weathered stone variation on top walkway
+              const hStone = tileHash(x, y, 19);
+              tcCtx.fillStyle = hStone > 0.55 ? 'rgba(255, 248, 228, 0.10)' : 'rgba(42, 34, 24, 0.08)';
+              tcCtx.fillRect(px, py, tw, topH);
+              // Ashlar flagstone seams on top walkway
+              tcCtx.strokeStyle = 'rgba(48, 40, 30, 0.24)';
               tcCtx.lineWidth = 1;
               tcCtx.beginPath();
               tcCtx.moveTo(px, py + topH * 0.5); tcCtx.lineTo(px + tw, py + topH * 0.5);
@@ -9157,16 +9155,16 @@
               tcCtx.moveTo(px + tw * 0.75, py + topH * 0.5); tcCtx.lineTo(px + tw * 0.75, py + topH);
               tcCtx.stroke();
 
-              // 2) Shaded 3D Southern Ashlar Brick Facade
+              // 2) Shaded 3D Southern Ashlar Brick Facade (only on south-exposed wall segments)
               if (!wS) {
                 const fy = py + topH;
                 const fg = tcCtx.createLinearGradient(px, fy, px, py + th);
-                fg.addColorStop(0, theme.name === 'twilight' ? '#4d5568' : '#737a88');
-                fg.addColorStop(1, theme.name === 'twilight' ? '#2c3240' : '#4a5160');
+                fg.addColorStop(0, theme.name === 'twilight' ? '#535b6e' : theme.name === 'abyss' ? '#3f3754' : '#9a8e75');
+                fg.addColorStop(1, theme.name === 'twilight' ? '#313746' : theme.name === 'abyss' ? '#251f36' : '#655c4a');
                 tcCtx.fillStyle = fg;
-                tcCtx.fillRect(px, fy, tw + 0.5, faceH);
-                // Crisp staggered brick courses
-                tcCtx.strokeStyle = 'rgba(18, 24, 36, 0.45)';
+                tcCtx.fillRect(px - 0.5, fy, tw + 1, faceH + 0.5);
+                // Crisp staggered ashlar stone courses
+                tcCtx.strokeStyle = 'rgba(28, 22, 16, 0.42)';
                 tcCtx.lineWidth = 1;
                 const bRows = 3;
                 for (let r = 1; r < bRows; r++) {
@@ -9182,11 +9180,14 @@
                   if (off === 0.25) { tcCtx.moveTo(px + tw * 0.75, bry); tcCtx.lineTo(px + tw * 0.75, bry + bh); }
                   tcCtx.stroke();
                 }
-                // Cornice highlight & dark foundation line
-                tcCtx.fillStyle = 'rgba(241, 245, 249, 0.36)';
+                // Warm limestone cornice highlight & grounded base shadow
+                tcCtx.fillStyle = 'rgba(255, 246, 224, 0.34)';
                 tcCtx.fillRect(px, fy, tw + 0.5, 1.5);
-                tcCtx.fillStyle = 'rgba(15, 23, 42, 0.76)';
+                tcCtx.fillStyle = 'rgba(22, 18, 14, 0.72)';
                 tcCtx.fillRect(px, py + th - 2, tw + 0.5, 2);
+                // Outer vertical edge trim only where wall ends on W or E
+                if (!wW) { tcCtx.fillStyle = 'rgba(24, 20, 14, 0.52)'; tcCtx.fillRect(px, fy, 1.5, faceH); }
+                if (!wE) { tcCtx.fillStyle = 'rgba(24, 20, 14, 0.58)'; tcCtx.fillRect(px + tw - 1.5, fy, 1.5, faceH); }
                 // Warm fortress wall sconce glow on select segments
                 if ((x * 3 + y * 5) % 7 === 0) {
                   const tx = px + tw * 0.5, ty = fy + faceH * 0.48;
@@ -9199,42 +9200,44 @@
                 }
               }
 
-              // 3) Sunlit Crenellated Battlement Merlons (城垛) along outer edges
-              const mThick = Math.max(4, Math.round(tw * 0.13));
+              // 3) Sunlit Crenellated Battlement Merlons (城垛) ONLY along exposed outer edges
+              const mThick = Math.max(4, Math.round(tw * 0.14));
+              const merlonCol = theme.name === 'twilight' ? '#a5adc0' : theme.name === 'abyss' ? '#7b6e99' : '#e5dcc6';
               const drawMerlon = (mx, my, mw, mh) => {
-                tcCtx.fillStyle = 'rgba(15, 23, 42, 0.54)';
+                tcCtx.fillStyle = 'rgba(22, 18, 14, 0.48)';
                 tcCtx.fillRect(mx + 1, my + 1.5, mw, mh);
-                tcCtx.fillStyle = '#e5e3da';
+                tcCtx.fillStyle = merlonCol;
                 tcCtx.fillRect(mx, my, mw, mh);
-                tcCtx.strokeStyle = 'rgba(30, 41, 59, 0.75)';
+                tcCtx.fillStyle = 'rgba(255, 250, 236, 0.35)';
+                tcCtx.fillRect(mx + 0.5, my + 0.5, mw - 1, 1.5);
+                tcCtx.strokeStyle = 'rgba(42, 34, 26, 0.72)';
                 tcCtx.lineWidth = 0.9;
                 tcCtx.strokeRect(mx + 0.4, my + 0.4, mw - 0.8, mh - 0.8);
               };
               const step = tw / 3;
               if (!wS) {
-                tcCtx.fillStyle = 'rgba(51, 65, 85, 0.52)';
+                tcCtx.fillStyle = 'rgba(54, 46, 36, 0.48)';
                 tcCtx.fillRect(px, py + topH - mThick, tw, mThick);
-                for (let k = 0; k < 3; k++) drawMerlon(px + k * step + 2, py + topH - mThick - 1, step - 4, mThick);
+                for (let k = 0; k < 3; k++) drawMerlon(px + k * step + 1.8, py + topH - mThick - 1, step - 3.6, mThick);
               }
               if (!wN) {
-                tcCtx.fillStyle = 'rgba(51, 65, 85, 0.42)';
+                tcCtx.fillStyle = 'rgba(54, 46, 36, 0.38)';
                 tcCtx.fillRect(px, py, tw, mThick);
-                for (let k = 0; k < 3; k++) drawMerlon(px + k * step + 2, py + 0.5, step - 4, mThick - 1);
+                for (let k = 0; k < 3; k++) drawMerlon(px + k * step + 1.8, py + 0.5, step - 3.6, mThick - 1);
               }
               if (!wW) {
                 const vStep = topH / 2;
-                tcCtx.fillStyle = 'rgba(51, 65, 85, 0.42)';
+                tcCtx.fillStyle = 'rgba(54, 46, 36, 0.40)';
                 tcCtx.fillRect(px, py, mThick, topH);
-                for (let k = 0; k < 2; k++) drawMerlon(px + 0.5, py + k * vStep + 2, mThick - 1, Math.max(4, vStep - 4));
+                for (let k = 0; k < 2; k++) drawMerlon(px + 0.5, py + k * vStep + 1.8, mThick - 1, Math.max(4, vStep - 3.6));
               }
               if (!wE) {
                 const vStep = topH / 2;
-                tcCtx.fillStyle = 'rgba(51, 65, 85, 0.46)';
+                tcCtx.fillStyle = 'rgba(54, 46, 36, 0.44)';
                 tcCtx.fillRect(px + tw - mThick, py, mThick, topH);
-                for (let k = 0; k < 2; k++) drawMerlon(px + tw - mThick + 0.5, py + k * vStep + 2, mThick - 1, Math.max(4, vStep - 4));
+                for (let k = 0; k < 2; k++) drawMerlon(px + tw - mThick + 0.5, py + k * vStep + 1.8, mThick - 1, Math.max(4, vStep - 3.6));
               }
               tcCtx.restore();
-              }
             } else if (t === 7) {
               // Hand-Painted Langrisser HD Royal Throne Sprite
               const thSpr = IMG.tile_throne;
@@ -9494,11 +9497,11 @@
         // Live Weapon Triangle Advantage Badge (▲ Emerald / ▼ Rose) on enemies when a player hero is selected!
         if (u.team === 'enemy' && state.selectedUnit && state.selectedUnit.team === 'player') {
           const selW = getUnitWeaponObj(state.selectedUnit);
-          const tri = getWeaponTriangle(selW.type, wObj.type);
+          const tri = (selW && wObj) ? getTriangleAdvantage(selW.type, wObj.type) : 0;
           if (tri !== 0) {
-            const tx = cx + tw * 0.33;
-            const ty = cy - th * 0.34;
-            const tr = Math.max(6.5, s * 0.15);
+            const tx = cx + tw * 0.34;
+            const ty = cy - th * 0.02;
+            const tr = Math.max(6.5, s * 0.145);
             ctx.fillStyle = tri === 1 ? 'rgba(16, 185, 129, 0.95)' : 'rgba(225, 29, 72, 0.95)';
             ctx.beginPath(); ctx.arc(tx, ty, tr, 0, Math.PI * 2); ctx.fill();
             ctx.strokeStyle = '#ffffff';

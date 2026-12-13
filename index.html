@@ -5695,7 +5695,7 @@
             const isBoss = i === 0 || (idx === 4 && i === 1);
             const isCh4CoBoss = idx === 4 && i === 1;
             const tpl = pool[(idx + i) % pool.length];
-            const lv = Math.max(1, Math.round(1 + idx * 0.54) + (isBoss ? 2 : 0));
+            const lv = Math.max(1, Math.round(1 + idx * 1.15) + (isBoss ? 2 : 0));
             const wKey = isCh4CoBoss ? 'steelBow' : (isBoss ? bp.boss.weapon : (tier >= 2 ? tpl.wHigh : tpl.w));
             const enemyArtRig = isCh4CoBoss ? 'rex' : (isBoss ? (bp.boss.artRig || resolveBossRig(idx, bp.boss)) : resolveMinionRig(tpl));
             enemies.push({
@@ -5707,12 +5707,12 @@
               isBoss,
               ai: es.ai || (isBoss ? 'guard' : 'chase'),
               lv,
-              maxHp: Math.round((isBoss ? 29 : 19) + idx * 1.22),
-              atk: Math.round((isBoss ? 9 : 7) + idx * 0.44),
-              skl: Math.round((isBoss ? 7 : 6) + idx * 0.30),
-              spd: Math.round((isBoss ? 6 : 5) + idx * 0.28),
-              def: Math.round((isBoss ? 6 : 4) + idx * 0.32),
-              res: Math.round((isBoss ? 4 : 2) + idx * 0.28),
+              maxHp: Math.round((isBoss ? 28 : 19) + (lv - 1) * 1.55),
+              atk: Math.round((isBoss ? 9 : 7) + (lv - 1) * 0.56),
+              skl: Math.round((isBoss ? 7 : 6) + (lv - 1) * 0.42),
+              spd: Math.round((isBoss ? 6 : 5) + (lv - 1) * 0.40),
+              def: Math.round((isBoss ? 6 : 4) + (lv - 1) * 0.44),
+              res: Math.round((isBoss ? 4 : 2) + (lv - 1) * 0.38),
               mov: isBoss ? 4 : 5,
               weaponKey: wKey,
               x: es.x,
@@ -5724,7 +5724,7 @@
             rx = scaleX(rx); ry = scaleY(ry);
             if (!TERRAIN[map[ry][rx]].passable) map[ry][rx] = 0;
             const tpl = pool[(idx + tplIdx) % pool.length];
-            const lv = Math.max(1, Math.round(1 + idx * 0.54));
+            const lv = Math.max(1, Math.round(1 + idx * 1.15));
             return {
               id: `reinf_${suffix}`,
               name: `增援·${tpl.name}`,
@@ -5734,12 +5734,12 @@
               isBoss: false,
               ai: 'chase',
               lv,
-              maxHp: Math.round(18 + idx * 1.15),
-              atk: Math.round(7 + idx * 0.43),
-              skl: Math.round(6 + idx * 0.30),
-              spd: Math.round(5 + idx * 0.28),
-              def: Math.round(4 + idx * 0.30),
-              res: Math.round(2 + idx * 0.26),
+              maxHp: Math.round(18 + (lv - 1) * 1.50),
+              atk: Math.round(7 + (lv - 1) * 0.54),
+              skl: Math.round(6 + (lv - 1) * 0.40),
+              spd: Math.round(5 + (lv - 1) * 0.38),
+              def: Math.round(4 + (lv - 1) * 0.42),
+              res: Math.round(2 + (lv - 1) * 0.36),
               mov: 5,
               weaponKey: tier >= 2 ? tpl.wHigh : tpl.w,
               x: rx,
@@ -6527,7 +6527,25 @@
         state.logs = [];
         if (!arguments[2]) hideAllModals();
 
-        // Auto-recruit chapter hero AND force-deploy them for their debut chapter!
+        // Auto-recruit chapter hero AND scale newly recruited heroes to party/chapter level!
+        const recruitedNow = state.roster.filter((p) => p.recruited);
+        const partyAvgLv = recruitedNow.length
+          ? Math.round(recruitedNow.reduce((s, p) => s + (p.lv || 1), 0) / recruitedNow.length)
+          : 1;
+        const autoScaleRecruit = (rec, chIdx) => {
+          if (!rec) return;
+          const targetLv = Math.min(55, Math.max(rec.lv || 1, Math.round(1 + chIdx * 1.15), Math.max(1, partyAvgLv - 1)));
+          const diff = targetLv - (rec.lv || 1);
+          if (diff <= 0) return;
+          const g = (typeof getHeroTotalGrowths === 'function') ? getHeroTotalGrowths(rec).total : { maxHp: 75, atk: 50, skl: 45, spd: 45, def: 40, res: 30 };
+          rec.lv = targetLv;
+          rec.maxHp += Math.max(diff, Math.round(diff * ((g.maxHp || 75) / 100)));
+          rec.atk   += Math.round(diff * ((g.atk || 50) / 100));
+          rec.skl   += Math.round(diff * ((g.skl || 45) / 100));
+          rec.spd   += Math.round(diff * ((g.spd || 45) / 100));
+          rec.def   += Math.round(diff * ((g.def || 40) / 100));
+          rec.res   += Math.round(diff * ((g.res || 30) / 100));
+        };
         const newlyRecruited = [];
         const forcedRecruits = [];
         for (const rid of getChapterRecruitIds(ch)) {
@@ -6535,6 +6553,7 @@
           if (rec) {
             if (!rec.recruited) {
               rec.recruited = true;
+              autoScaleRecruit(rec, idx);
               newlyRecruited.push(rec);
             }
             rec.deployed = true;
@@ -6665,11 +6684,24 @@
           });
         });
 
+        const deployedAvgLv = activeParty.length
+          ? Math.round(activeParty.reduce((s, p) => s + (p.lv || 1), 0) / activeParty.length)
+          : partyAvgLv;
         ch.enemies.forEach((e) => {
+          const targetELv = Math.min(58, Math.max(e.lv, deployedAvgLv + (e.isBoss ? 1 : -1)));
+          const extraLv = Math.max(0, targetELv - e.lv);
+          const scaledMaxHp = e.maxHp + Math.round(extraLv * 1.55);
           units.push({
             ...e,
+            lv: targetELv,
+            maxHp: scaledMaxHp,
+            atk: e.atk + Math.round(extraLv * 0.54),
+            skl: e.skl + Math.round(extraLv * 0.40),
+            spd: e.spd + Math.round(extraLv * 0.38),
+            def: e.def + Math.round(extraLv * 0.42),
+            res: e.res + Math.round(extraLv * 0.36),
             team: 'enemy',
-            hp: e.maxHp,
+            hp: scaledMaxHp,
             exp: 0, potions: 0,
             color: e.isBoss ? '#7f1d1d' : '#b91c1c',
             accent: e.isBoss ? '#fbbf24' : '#fca5a5',
@@ -10705,8 +10737,16 @@
         if (!playerUnit.alive) addLog(`${playerUnit.name} 力竭撤退了...`, 'bad');
 
         if (playerUnit.alive) {
-          let expGain = !enemyUnit.alive ? (enemyUnit.isBoss ? 75 : 42) : 18;
-          if (!enemyUnit.alive && playerUnit.id === 'valen') { expGain *= 2; addLog('👑 瓦倫【破曉王權】發動，獲得雙倍經驗值！', 'gold'); }
+          // Fire Emblem Level-Difference EXP Scaling (prevents overleveled snowballing, helps underleveled catch up!)
+          const lvDiff = (enemyUnit.lv || 1) - (playerUnit.lv || 1);
+          let expGain;
+          if (!enemyUnit.alive) {
+            const baseKill = enemyUnit.isBoss ? 60 : 34;
+            expGain = clamp(baseKill + lvDiff * 5, enemyUnit.isBoss ? 20 : 6, 100);
+          } else {
+            expGain = clamp(12 + lvDiff * 2, 2, 28);
+          }
+          if (!enemyUnit.alive && playerUnit.id === 'valen') { expGain = Math.min(100, expGain * 2); addLog('👑 瓦倫【破曉王權】發動，獲得雙倍經驗值！', 'gold'); }
           state.units.filter((a) => a.team === 'player' && a.alive && a.id !== playerUnit.id && manhattan(playerUnit.x, playerUnit.y, a.x, a.y) <= 2).forEach((a) => {
             const dist = manhattan(playerUnit.x, playerUnit.y, a.x, a.y);
             addBondPts(playerUnit.id, a.id, dist <= 1 ? 5 : 3);
@@ -12553,7 +12593,7 @@
         state.phase = prevPhase;
         updateTopBar();
         addBondPts(healer.id, target.id, 5);
-        await awardExp(healer, 28);
+        await awardExp(healer, 18);
         finishUnitAction(healer);
       }
 
@@ -13449,13 +13489,27 @@
             state.unlockedCh = state.chapterIdx + 1;
           }
           if (Array.isArray(ch.postRecruitIds) && ch.postRecruitIds.length > 0) {
+            const curRecs = state.roster.filter((p) => p.recruited);
+            const avgLv = curRecs.length ? Math.round(curRecs.reduce((s, p) => s + (p.lv || 1), 0) / curRecs.length) : 1;
             const joinedNames = [];
             for (const rid of ch.postRecruitIds) {
               const rec = state.roster.find((r) => r.id === rid);
               if (rec && !rec.recruited) {
                 rec.recruited = true;
                 rec.deployed = true;
-                joinedNames.push(rec.name);
+                const targetLv = Math.min(55, Math.max(rec.lv || 1, Math.round(1 + (state.chapterIdx + 1) * 1.15), Math.max(1, avgLv - 1)));
+                const diff = targetLv - (rec.lv || 1);
+                if (diff > 0) {
+                  const g = (typeof getHeroTotalGrowths === 'function') ? getHeroTotalGrowths(rec).total : { maxHp: 75, atk: 50, skl: 45, spd: 45, def: 40, res: 30 };
+                  rec.lv = targetLv;
+                  rec.maxHp += Math.max(diff, Math.round(diff * ((g.maxHp || 75) / 100)));
+                  rec.atk   += Math.round(diff * ((g.atk || 50) / 100));
+                  rec.skl   += Math.round(diff * ((g.skl || 45) / 100));
+                  rec.spd   += Math.round(diff * ((g.spd || 45) / 100));
+                  rec.def   += Math.round(diff * ((g.def || 40) / 100));
+                  rec.res   += Math.round(diff * ((g.res || 30) / 100));
+                }
+                joinedNames.push(`${rec.name} (Lv.${rec.lv})`);
               }
             }
             if (joinedNames.length > 0) {

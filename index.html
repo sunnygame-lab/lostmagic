@@ -6747,6 +6747,7 @@
             unlockedCh: state.unlockedCh,
             gold: state.gold,
             bonds: state.bonds || {},
+            bondDatedCh: state.bondDatedCh || {},
             convoy: Array.isArray(state.convoy) ? state.convoy : [],
             convoyInitialized: !!state.convoyInitialized,
             roster: state.roster.map((p) => ({
@@ -6769,6 +6770,7 @@
           if (typeof data.unlockedCh === 'number') state.unlockedCh = clamp(data.unlockedCh, 0, CHAPTERS.length - 1);
           if (typeof data.gold === 'number') state.gold = data.gold;
           if (data.bonds && typeof data.bonds === 'object') state.bonds = data.bonds;
+          if (data.bondDatedCh && typeof data.bondDatedCh === 'object') state.bondDatedCh = data.bondDatedCh;
           if (Array.isArray(data.convoy)) state.convoy = data.convoy;
           if (typeof data.convoyInitialized === 'boolean') state.convoyInitialized = data.convoyInitialized;
           if (Array.isArray(data.roster)) {
@@ -10547,7 +10549,10 @@
         if (playerUnit.alive) {
           let expGain = !enemyUnit.alive ? (enemyUnit.isBoss ? 75 : 42) : 18;
           if (!enemyUnit.alive && playerUnit.id === 'valen') { expGain *= 2; addLog('👑 瓦倫【破曉王權】發動，獲得雙倍經驗值！', 'gold'); }
-          state.units.filter((a) => a.team === 'player' && a.alive && a.id !== playerUnit.id && manhattan(playerUnit.x, playerUnit.y, a.x, a.y) <= 2).forEach((a) => addBondPts(playerUnit.id, a.id, 15));
+          state.units.filter((a) => a.team === 'player' && a.alive && a.id !== playerUnit.id && manhattan(playerUnit.x, playerUnit.y, a.x, a.y) <= 2).forEach((a) => {
+            const dist = manhattan(playerUnit.x, playerUnit.y, a.x, a.y);
+            addBondPts(playerUnit.id, a.id, dist <= 1 ? 5 : 3);
+          });
           await awardExp(playerUnit, expGain);
         }
 
@@ -12389,7 +12394,7 @@
         state.mode = 'idle';
         state.phase = prevPhase;
         updateTopBar();
-        addBondPts(healer.id, target.id, 20);
+        addBondPts(healer.id, target.id, 5);
         await awardExp(healer, 28);
         finishUnitAction(healer);
       }
@@ -17770,13 +17775,19 @@
       // ============================================================
       if (!state.bonds || typeof state.bonds !== 'object') state.bonds = {};
 
+      const BOND_MAX_PTS = 1000;
+      const BOND_SS_MIN_CH = 25;
       const BOND_THRESHOLDS = [
-        { rank: 'C',  pts: 20,  dmg: 1, hit: 5,  crit: 0,  def: 0, avo: 0 },
-        { rank: 'B',  pts: 50,  dmg: 2, hit: 8,  crit: 5,  def: 0, avo: 0 },
-        { rank: 'A',  pts: 85,  dmg: 3, hit: 12, crit: 10, def: 1, avo: 0 },
-        { rank: 'S',  pts: 120, dmg: 4, hit: 15, crit: 15, def: 2, avo: 10 },
-        { rank: 'SS', pts: 180, dmg: 5, hit: 20, crit: 20, def: 3, avo: 15 }
+        { rank: 'C',  pts: 80,   dmg: 1, hit: 5,  crit: 0,  def: 0, avo: 0 },
+        { rank: 'B',  pts: 220,  dmg: 2, hit: 8,  crit: 5,  def: 0, avo: 0 },
+        { rank: 'A',  pts: 420,  dmg: 3, hit: 12, crit: 10, def: 1, avo: 0 },
+        { rank: 'S',  pts: 680,  dmg: 4, hit: 15, crit: 15, def: 2, avo: 10 },
+        { rank: 'SS', pts: 1000, dmg: 5, hit: 20, crit: 20, def: 3, avo: 15 }
       ];
+
+      function isBondSSChapterUnlocked() {
+        return Math.max(state.unlockedCh || 0, state.chapterIdx || 0) >= BOND_SS_MIN_CH;
+      }
 
       function bondPairKey(id1, id2) {
         return [id1, id2].sort().join('__');
@@ -17790,6 +17801,7 @@
         const pts = getBondPts(id1, id2);
         let best = null;
         for (const t of BOND_THRESHOLDS) {
+          if (t.rank === 'SS' && !isBondSSChapterUnlocked() && pts < BOND_MAX_PTS) continue;
           if (pts >= t.pts) best = t;
         }
         return { pts, rank: best ? best.rank : '—', bonus: best };
@@ -17799,7 +17811,8 @@
         if (!id1 || !id2 || id1 === id2) return;
         const k = bondPairKey(id1, id2);
         const before = getBondRankInfo(id1, id2).rank;
-        state.bonds[k] = Math.min(180, (state.bonds[k] || 0) + delta);
+        const cap = isBondSSChapterUnlocked() ? BOND_MAX_PTS : (BOND_MAX_PTS - 1);
+        state.bonds[k] = Math.min(cap, (state.bonds[k] || 0) + delta);
         const after = getBondRankInfo(id1, id2).rank;
         if (after !== before) {
           const h1 = state.roster.find((x) => x.id === id1)?.name || id1;
@@ -18028,8 +18041,18 @@
               const ha = state.roster.find((x) => x.id === p.a);
               const hb = state.roster.find((x) => x.id === p.b);
               const info = getBondRankInfo(p.a, p.b);
-              const pct = Math.min(100, Math.round((info.pts / 180) * 100));
-              const canDate = info.pts < 180 && (state.gold || 0) >= 100;
+              const pct = Math.min(100, Math.round((info.pts / BOND_MAX_PTS) * 100));
+              const pairK = bondPairKey(p.a, p.b);
+              const curChForDate = typeof pendingChapterIdx === 'number' ? pendingChapterIdx : (state.chapterIdx || 0);
+              const datedThisCh = state.bondDatedCh && state.bondDatedCh[pairK] === curChForDate;
+              const ssUnlocked = isBondSSChapterUnlocked();
+              const capNow = ssUnlocked ? BOND_MAX_PTS : (BOND_MAX_PTS - 1);
+              const canDate = !datedThisCh && info.pts < capNow && (state.gold || 0) >= 500;
+              const dateBtnText = info.pts >= BOND_MAX_PTS
+                ? '🔥 SS已滿級'
+                : (info.pts >= capNow && !ssUnlocked
+                  ? `🔒 第${BOND_SS_MIN_CH}章解鎖SS`
+                  : (datedThisCh ? '✅ 本章已約會' : '☕ 約會 +15絆 (-500G)'));
               return `<div class="p-2.5 sm:p-3 rounded-xl bg-slate-950/80 border ${info.rank === 'SS' ? 'border-rose-400 shadow-[0_0_18px_rgba(251,113,133,0.45)]' : (info.rank === 'S' ? 'border-pink-400 shadow-[0_0_14px_rgba(244,114,182,0.25)]' : 'border-slate-700/80')} flex flex-col gap-2">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-2 min-w-0">
@@ -18043,20 +18066,21 @@
                     </div>
                   </div>
                   <button type="button" data-bond-date="${origIdx}" ${!canDate ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg text-xs font-extrabold shrink-0 ${canDate ? 'bg-pink-600 hover:bg-pink-500 text-white cursor-pointer' : 'bg-slate-800 text-slate-500 cursor-not-allowed'}">
-                    ${info.pts >= 180 ? '🔥 SS已滿級' : '☕ 約會 +40絆 (-100G)'}
+                    ${dateBtnText}
                   </button>
                 </div>
                 <div class="flex items-center gap-2">
                   <div class="flex-1 h-2 rounded-full bg-slate-800 overflow-hidden">
                     <div class="h-full bg-gradient-to-r from-pink-500 via-rose-400 to-amber-300 transition-all" style="width:${pct}%"></div>
                   </div>
-                  <span class="font-mono text-[10px] text-pink-200 shrink-0">${info.pts} / 180</span>
+                  <span class="font-mono text-[10px] text-pink-200 shrink-0">${info.pts} / ${BOND_MAX_PTS}</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
                   ${BOND_THRESHOLDS.map((t) => {
                     const unlocked = info.pts >= t.pts;
                     const label = t.rank === 'SS' ? '🔥 SS級秘境CG' : (t.rank === 'S' ? '🖼️ S級親密CG' : `💬 ${t.rank}級對話`);
-                    return `<button type="button" data-bond-play="${origIdx}:${t.rank}" ${!unlocked ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition ${unlocked ? (t.rank === 'SS' ? 'bg-gradient-to-r from-rose-500 via-fuchsia-500 to-amber-400 text-white shadow-[0_0_12px_rgba(244,63,94,0.6)] cursor-pointer hover:brightness-110' : (t.rank === 'S' ? 'bg-gradient-to-r from-pink-500 to-amber-500 text-slate-950 shadow cursor-pointer hover:brightness-110' : 'bg-slate-800 hover:bg-pink-950 border border-pink-400/60 text-pink-200 cursor-pointer')) : 'bg-slate-900 text-slate-600 border border-slate-800 cursor-not-allowed'}">${unlocked ? label : `🔒 ${t.rank}級 (${t.pts})`}</button>`;
+                    const lockLabel = (t.rank === 'SS' && !ssUnlocked) ? `🔒 SS級 (第${BOND_SS_MIN_CH}章)` : `🔒 ${t.rank}級 (${t.pts})`;
+                    return `<button type="button" data-bond-play="${origIdx}:${t.rank}" ${!unlocked ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition ${unlocked ? (t.rank === 'SS' ? 'bg-gradient-to-r from-rose-500 via-fuchsia-500 to-amber-400 text-white shadow-[0_0_12px_rgba(244,63,94,0.6)] cursor-pointer hover:brightness-110' : (t.rank === 'S' ? 'bg-gradient-to-r from-pink-500 to-amber-500 text-slate-950 shadow cursor-pointer hover:brightness-110' : 'bg-slate-800 hover:bg-pink-950 border border-pink-400/60 text-pink-200 cursor-pointer')) : 'bg-slate-900 text-slate-600 border border-slate-800 cursor-not-allowed'}">${unlocked ? label : lockLabel}</button>`;
                   }).join('')}
                 </div>
               </div>`;
@@ -18066,7 +18090,7 @@
         document.getElementById('btn-bond-unlock-all')?.addEventListener('click', () => {
           filtered.forEach(({ p }) => {
             const k = bondPairKey(p.a, p.b);
-            state.bonds[k] = 180;
+            state.bonds[k] = BOND_MAX_PTS;
           });
           if (typeof AudioFX !== 'undefined' && AudioFX.levelUp) AudioFX.levelUp();
           saveProgress();
@@ -18076,9 +18100,15 @@
         el.querySelectorAll('[data-bond-date]').forEach((btn) => {
           btn.addEventListener('click', () => {
             const p = FEATURED_BONDS[Number(btn.getAttribute('data-bond-date'))];
-            if (!p || (state.gold || 0) < 100 || getBondPts(p.a, p.b) >= 180) return;
-            state.gold -= 100;
-            addBondPts(p.a, p.b, 40);
+            const capNow = isBondSSChapterUnlocked() ? BOND_MAX_PTS : (BOND_MAX_PTS - 1);
+            if (!p || (state.gold || 0) < 500 || getBondPts(p.a, p.b) >= capNow) return;
+            const pairK = bondPairKey(p.a, p.b);
+            const curChForDate = typeof pendingChapterIdx === 'number' ? pendingChapterIdx : (state.chapterIdx || 0);
+            if (!state.bondDatedCh || typeof state.bondDatedCh !== 'object') state.bondDatedCh = {};
+            if (state.bondDatedCh[pairK] === curChForDate) return;
+            state.gold -= 500;
+            state.bondDatedCh[pairK] = curChForDate;
+            addBondPts(p.a, p.b, 15);
             if (typeof AudioFX !== 'undefined' && AudioFX.heal) AudioFX.heal();
             const gEl = document.getElementById('prep-gold-val');
             if (gEl) gEl.textContent = (state.gold || 0).toLocaleString();

@@ -15378,28 +15378,33 @@
         const baseScenes = WORLD_MARCH_SCENES[regIdx] || WORLD_MARCH_SCENES[0];
         const curRegForPending = getRegionIndexForChapter(pendingChapterIdx);
         let scenes = baseScenes;
-        if (regIdx === curRegForPending) {
+        if (regIdx === curRegForPending && !wmState.browseRegionLore) {
           const chCur = CHAPTERS[pendingChapterIdx] || CHAPTERS[0];
           const prevCh = pendingChapterIdx > 0 ? CHAPTERS[pendingChapterIdx - 1] : null;
+          const prevRegIdx = prevCh ? getRegionIndexForChapter(pendingChapterIdx - 1) : regIdx;
           const regCur = WORLD_REGIONS[regIdx];
-          const prevReg = WORLD_REGIONS[Math.max(0, regIdx - 1)];
-          const fromPt = (regIdx > 0 && prevReg) ? [prevReg.x, prevReg.y] : [Math.min(92, regCur.x + 5), Math.max(10, regCur.y - 6)];
+          const prevReg = WORLD_REGIONS[prevRegIdx] || regCur;
+          const fromPt = (prevRegIdx !== regIdx && prevReg)
+            ? [prevReg.x, prevReg.y]
+            : [clamp(regCur.x - 6, 8, 92), clamp(regCur.y + 5, 10, 90)];
           const toPt = [regCur.x, regCur.y];
           const objClean = (chCur.victoryText || chCur.intro || '').replace(/^勝利條件[：:]/, '').trim();
-          const progressText = wmState.fromVictory && prevCh
-            ? `戰勝【${prevCh.title}】後，我軍正推進至「${chCur.location || regCur.name}」！下一戰：【${chCur.title}】${objClean ? `（目標：${objClean}）` : ''}。`
-            : `目前戰役進度（第 ${pendingChapterIdx} / ${CHAPTERS.length - 1} 章）：主力位於「${chCur.location || regCur.name}」，即將展開【${chCur.title}】${objClean ? `——${objClean}` : ''}。`;
+          const progressText = prevCh
+            ? `${wmState.fromVictory ? '戰勝' : '承接'}【${prevCh.title}】後，我軍由「${prevCh.location || prevReg.name}」推進至「${chCur.location || regCur.name}」！下一戰：【${chCur.title}】${objClean ? `（目標：${objClean}）` : ''}。`
+            : `戰役啟程（序章）：主力集結於「${chCur.location || regCur.name}」，即將展開【${chCur.title}】${objClean ? `——${objClean}` : ''}。`;
           const progressBeat = {
             cam: { cx: regCur.x, cy: regCur.y, zoom: 1.44 },
-            tag: wmState.fromVictory ? `戰況捷報 · 第 ${pendingChapterIdx} 章進軍` : `目前戰役進度 · 第 ${pendingChapterIdx} 章`,
+            tag: wmState.fromVictory ? `戰況捷報 · 第 ${pendingChapterIdx} 章進軍` : `行軍簡報 · 第 ${pendingChapterIdx} 章`,
             text: progressText,
             moves: [
               { faction: 'player', art: 'alwin', label: '艾爾文主力', from: fromPt, to: toPt, bend: 4 }
             ],
             clashes: [{ x: regCur.x, y: regCur.y, icon: 'clash', color: '#fbbf24' }]
           };
-          scenes = [progressBeat, ...baseScenes];
+          // Between battles: ONLY show the direct previous-battle -> next-battle transition (no replaying old region scenes!)
+          scenes = [progressBeat];
         }
+        wmState.scenesLen = scenes.length;
         const safeBeat = Math.max(0, Math.min(scenes.length - 1, beatIdx));
         wmState.beatIdx = safeBeat;
         const beat = scenes[safeBeat];
@@ -15434,9 +15439,16 @@
 
         const prevBtn = document.getElementById('btn-wm-prev');
         const nextBtn = document.getElementById('btn-wm-next');
-        if (prevBtn) prevBtn.disabled = safeBeat === 0;
-        if (prevBtn) prevBtn.style.opacity = safeBeat === 0 ? '0.45' : '1';
-        if (nextBtn) nextBtn.textContent = safeBeat < scenes.length - 1 ? '下一幕 ▸' : '從頭重播';
+        const isSingle = scenes.length <= 1;
+        if (prevBtn) {
+          prevBtn.classList.toggle('hidden', isSingle);
+          prevBtn.disabled = safeBeat === 0;
+          prevBtn.style.opacity = safeBeat === 0 ? '0.45' : '1';
+        }
+        if (nextBtn) {
+          nextBtn.classList.toggle('hidden', isSingle);
+          nextBtn.textContent = safeBeat < scenes.length - 1 ? '下一幕 ▸' : '從頭重播';
+        }
 
         // 3. Draw animated curved arrows & gliding unit tokens
         const svg = document.getElementById('wm-route-svg');
@@ -15571,6 +15583,7 @@
         stopWorldMapAnim();
         pendingChapterIdx = Math.max(0, Math.min(CHAPTERS.length - 1, targetChIdx));
         wmState.fromVictory = fromVictory;
+        wmState.browseRegionLore = false;
 
         const overlay = document.getElementById('world-map-overlay');
         const mapImg = document.getElementById('wm-map-img');
@@ -15610,6 +15623,7 @@
           pins.querySelectorAll('[data-wm-reg]').forEach((el) => {
             el.addEventListener('click', () => {
               const rIdx = Number(el.getAttribute('data-wm-reg'));
+              wmState.browseRegionLore = (rIdx !== curRegIdx);
               renderWorldMapBeat(rIdx, 0, true);
             });
           });
@@ -15622,8 +15636,7 @@
             if (wmState.beatIdx > 0) renderWorldMapBeat(wmState.regIdx, wmState.beatIdx - 1, false);
           });
           document.getElementById('btn-wm-next')?.addEventListener('click', () => {
-            const baseLen = (WORLD_MARCH_SCENES[wmState.regIdx] || WORLD_MARCH_SCENES[0]).length;
-            const totalLen = baseLen + (wmState.regIdx === getRegionIndexForChapter(pendingChapterIdx) ? 1 : 0);
+            const totalLen = wmState.scenesLen || 1;
             if (wmState.beatIdx < totalLen - 1) {
               renderWorldMapBeat(wmState.regIdx, wmState.beatIdx + 1, false);
             } else {

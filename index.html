@@ -602,14 +602,14 @@
 
     /* Sculpted Royal Medallion Top-Bar Icon Buttons */
     .fe-icon-btn {
-      width: 30px;
-      height: 30px;
-      border-radius: 11px;
+      width: 27px;
+      height: 27px;
+      border-radius: 9px;
       background: linear-gradient(180deg, #2a3e70 0%, #162244 55%, #0f1833 100%);
       border: 1.5px solid rgba(212, 163, 66, 0.65);
       border-top-color: rgba(254, 240, 138, 0.72);
       box-shadow:
-        0 2.5px 0 #070b18,
+        0 2px 0 #070b18,
         inset 0 1px 0 rgba(255, 248, 220, 0.25);
     }
 
@@ -1363,7 +1363,7 @@
 
   <div id="app-shell">
     <!-- Top Header Bar (Landscape Mobile Optimized, Icon-Only Top-Right Controls) -->
-    <header class="fe-panel fe-gold-border rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 shrink-0 overflow-x-auto scrollbar-thin">
+    <header class="fe-panel fe-gold-border rounded-xl px-2.5 py-1 flex items-center justify-between gap-2 shrink-0 overflow-hidden">
       <div class="flex items-center gap-2 flex-1 min-w-[210px] overflow-hidden">
         <div class="w-8 h-8 rounded-lg bg-gradient-to-b from-amber-200 via-amber-500 to-amber-800 flex items-center justify-center shadow-[0_0_14px_rgba(251,191,36,0.45),inset_0_1px_1px_rgba(255,255,255,0.8)] border-2 border-amber-100/90 shrink-0 rotate-3">
           <span class="font-title text-slate-950 font-black text-sm leading-none -rotate-3 drop-shadow">艾</span>
@@ -5550,7 +5550,7 @@
             1:  ['alwin', 'marcus', 'claire', 'fenrir', 'torin'],
             2:  ['alwin', 'marcus', 'claire', 'fenrir', 'torin'],
             3:  ['alwin', 'lyra', 'magnus'],
-            4:  ['alwin', 'valen', 'sora'],
+            4:  ['alwin', 'marcus', 'claire'],
             5:  ['alwin', 'bruno'],
             6:  ['alwin', 'balthazar'],
             7:  ['alwin', 'wolfgang'],
@@ -5716,13 +5716,13 @@
             const isCh4CoBoss = idx === 4 && i === 1;
             const tpl = pool[(idx + i) % pool.length];
             const lv = Math.max(1, Math.round(1 + idx * 1.15) + (isBoss ? 2 : 0));
-            const wKey = isCh4CoBoss ? 'steelBow' : (isBoss ? bp.boss.weapon : (tier >= 2 ? tpl.wHigh : tpl.w));
+            const wKey = isCh4CoBoss ? 'heroBlade' : (isBoss ? bp.boss.weapon : (tier >= 2 ? tpl.wHigh : tpl.w));
             const enemyArtRig = isCh4CoBoss ? 'rex' : (isBoss ? (bp.boss.artRig || resolveBossRig(idx, bp.boss)) : resolveMinionRig(tpl));
             enemies.push({
               id: `e${i + 1}`,
               name: isCh4CoBoss ? '試煉官・霍克' : (isBoss ? bp.boss.name : tpl.name),
-              cls: isCh4CoBoss ? '山嶽重弓手' : (isBoss ? bp.boss.cls : tpl.cls),
-              role: isCh4CoBoss ? 'archer' : (isBoss ? bp.boss.role : tpl.role),
+              cls: isCh4CoBoss ? '獅心劍聖' : (isBoss ? bp.boss.cls : tpl.cls),
+              role: isCh4CoBoss ? 'lord' : (isBoss ? bp.boss.role : tpl.role),
               artRig: enemyArtRig,
               isBoss,
               ai: es.ai || (isBoss ? 'guard' : 'chase'),
@@ -16771,10 +16771,13 @@
         if (goldEl) goldEl.textContent = (state.gold || 0).toLocaleString();
         const avail = state.roster.filter((h) => h.recruited && !isChapterAiAlly(ch, h.id) && (!allowedSet || allowedSet.has(h.id)));
         if (!avail.find((h) => h.id === prepSelectedHeroId)) prepSelectedHeroId = (avail[0] || state.roster[0]).id;
-        loadChapter(pendingChapterIdx, true, true);
-        resizeCanvas();
-        const leadPrev = state.units.find((u) => u.team === 'player');
-        if (leadPrev) centerMapOnTile(leadPrev.x, leadPrev.y, false);
+        const isMidBattle = (pendingChapterIdx === state.chapterIdx && state.units.length > 0 && (state.turn > 1 || state.units.some((u) => u.team === 'player' && (u.acted || u.hp < u.maxHp))));
+        if (!isMidBattle) {
+          loadChapter(pendingChapterIdx, true, true);
+          resizeCanvas();
+          const leadPrev = state.units.find((u) => u.team === 'player');
+          if (leadPrev) centerMapOnTile(leadPrev.x, leadPrev.y, false);
+        }
         cancelSelection(false);
         state.prepSwapUnitId = null;
         setPrepScreen(initialScreen);
@@ -17779,12 +17782,12 @@
           const hostName = claire ? claire.name : '巴爾德';
           const quote = (shopGreetingOverride && shopGreetingOverride.tab === 'ishop')
             ? shopGreetingOverride.msg
-            : `「歡迎光臨道具藥房！傷藥同強化秘寶都準備齊全，記得帶夠補給上戰場呀。」`;
+            : `「歡迎光臨道具藥房！傷藥與強化秘寶均已備妥，別忘了帶足補給再上戰場。」`;
           keeperEl.innerHTML = `
             <img loading="lazy" decoding="async" src="${ART_PATHS.claire_card || ART_PATHS.claire}" alt="${hostName}" class="w-full h-full object-cover object-top" />
-            <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/95 via-slate-950/75 to-transparent px-2 py-1">
-              <div class="text-[10px] font-black text-emerald-300">🧪 隨軍藥師・${hostName}（道具店）</div>
-              <div class="text-[10px] text-slate-100 leading-tight line-clamp-2">${quote}</div>
+            <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent px-2.5 pt-4 pb-1.5">
+              <div class="text-[10.5px] font-black text-emerald-200 drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">◆ 隨軍藥師・${hostName}（道具店）</div>
+              <div class="text-[10px] text-slate-100 leading-tight line-clamp-2 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">${quote}</div>
             </div>`;
 
           const full = !isConvoy && sel.items.length >= 5;

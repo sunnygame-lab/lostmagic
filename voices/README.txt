@@ -1,9 +1,10 @@
-將你用 VOICEVOX 匯出嘅 .wav 或 .mp3 語音檔直接放入此 voices/ 資料夾即可自動播放！
+本資料夾內的 39 條日語配音檔由官方開源 VOICEVOX Core 0.17.1 合成（128 kbps MP3）：
 
-常用檔名範例（詳細完整清單可喺遊戲頂部按「🎙️ VOICEVOX 語音」查看）：
-- alwin_select.wav / alwin_attack.wav / alwin_crit.wav / alwin_damaged.wav / alwin_showcase_1.wav
-- marcus_select.wav / marcus_attack.wav / marcus_crit.wav / marcus_damaged.wav / marcus_showcase_1.wav
-- lyra_select.wav / lyra_attack.wav / lyra_crit.wav / lyra_damaged.wav / lyra_showcase_1.wav
-- sora_select.wav / sora_attack.wav / sora_crit.wav / sora_damaged.wav / sora_showcase_1.wav
-- claire_select.wav / claire_heal.wav / claire_damaged.wav / claire_showcase_1.wav
-- boss_attack.wav / boss_crit.wav / enemy_attack.wav
+Credit / 聲線鳴謝（VOICEVOX 利用規約標記）：
+- 艾爾文：VOICEVOX:玄野武宏（ノーマル / 喜び / ツンギレ）
+- 雷歐：VOICEVOX:青山龍星（ノーマル / 熱血 / 喜び）
+- 凱恩：VOICEVOX:雀松朱司（ノーマル）
+- 索拉：VOICEVOX:白上虎太郎（ふつう / わーい / おこ）
+- 巴爾德：VOICEVOX:剣崎雌雄（ノーマル）
+- 暗黑首領：VOICEVOX:麒ヶ島宗麟（ノーマル）
+- 帝國士兵：VOICEVOX:青山龍星（不機嫌）

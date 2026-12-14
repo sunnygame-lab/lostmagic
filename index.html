@@ -4629,7 +4629,7 @@
           { stem: 'lyra_attack',     char: '凱恩', speaker: '雀松朱司（型格低音）', jp: '逃がさない！疾風貫箭！' },
           { stem: 'lyra_crit',       char: '凱恩', speaker: '雀松朱司（型格低音）', jp: '狙い定めた…一撃で仕留める！' },
           { stem: 'lyra_levelup',    char: '凱恩', speaker: '雀松朱司（型格低音）', jp: '嗅覚がさらに冴えてきたな！' },
-          { stem: 'lyra_showcase_1', char: '凱恩', speaker: '雀松朱司（型格低音）', jp: 'おいおい、狼耳ばっかり見るなよ…お前なら撫でてもいいけどな。', zh: '「唔好成日望住我對狼耳啦……不過如果係你嘅話，摸兩下都得嘅。」' },
+          { stem: 'lyra_showcase_1', char: '凱恩', speaker: '雀松朱司（型格低音）', jp: '風向きは読めた。お前の背中は、俺が必ず守り抜くぜ。', zh: '「風向我早已看清。你的背後，就由我來牢牢守住吧。」' },
           { stem: 'lyra_showcase_2', char: '凱恩', speaker: '雀松朱司（型格低音）', jp: '矢は外さない。お前の心も、もう射抜いたぜ？', zh: '「箭無虛發係基本功，鎖定你嘅心先係我真正嘅拿手絕活～」' },
 
           { stem: 'sora_select',     char: '索拉', speaker: '白上虎太郎（活力男聲）', jp: '燃えてきたぜ！俺の出番だな！' },
@@ -4689,7 +4689,7 @@
           }
           // 2. Check hosted ./voices/<stem>.wav then .mp3 (for GitHub Pages deployment)
           if (!hostedVoicesUnavailable && (window.location.protocol === 'http:' || window.location.protocol === 'https:')) {
-            for (const ext of ['wav', 'mp3', 'ogg']) {
+            for (const ext of ['mp3', 'wav', 'ogg']) {
               const path = `voices/${stem}.${ext}`;
               if (missingCache.has(path)) continue;
               const ok = await tryPlayUrl(path);
